@@ -45,7 +45,7 @@ export type ModelMetrics = {
   avg_latency_ms: number | null; cost_per_1k_usd: number | null
 }
 export type Evaluation = {
-  generated_at?: string; generation?: number; tag?: string; subsets?: Record<string, Record<string, ModelMetrics & { n?: number }>>; dataset?: { name?: string; synthetic?: boolean; test_size?: number; note?: string }
+  generated_at?: string; generation?: number; tag?: string; subsets?: Record<string, Record<string, ModelMetrics & { n?: number }>>; dataset?: { name?: string; synthetic?: boolean; test_size?: number; test_conversations?: number; note?: string }
   path?: string; models: Record<string, ModelMetrics>; note?: string
 }
 export type RetrainStatus = {

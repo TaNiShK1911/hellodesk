@@ -114,10 +114,15 @@ def main() -> None:
     print("ingested rows:", getattr(status, "row_count", "?"), "| status:", getattr(status, "status", "?"))
 
     column_mapping = {"prompt": "utterance", "completion": "label", "context": ["language"]}
-    estimate = client.datasets.adapt(dataset_id, column_mapping=column_mapping, estimate=True)
-    quote = {"dataset_id": dataset_id, "estimated_credits_consumed": getattr(estimate, "estimated_credits_consumed", None),
-             "raw": json.loads(estimate.model_dump_json()) if hasattr(estimate, "model_dump_json") else str(estimate)}
-    (RESULTS / "adaption_estimate.json").write_text(json.dumps(quote, indent=1, ensure_ascii=False), encoding="utf-8")
+    if args.resume:  # a run is already in flight: asking for another estimate would conflict ("already launching")
+        quote = json.loads((RESULTS / "adaption_estimate.json").read_text(encoding="utf-8"))
+        estimate = None
+    else:
+        estimate = client.datasets.adapt(dataset_id, column_mapping=column_mapping, estimate=True)
+    if estimate is not None:
+        quote = {"dataset_id": dataset_id, "estimated_credits_consumed": getattr(estimate, "estimated_credits_consumed", None),
+                 "raw": json.loads(estimate.model_dump_json()) if hasattr(estimate, "model_dump_json") else str(estimate)}
+        (RESULTS / "adaption_estimate.json").write_text(json.dumps(quote, indent=1, ensure_ascii=False), encoding="utf-8")
     print("estimated credits:", quote["estimated_credits_consumed"])
     if not (args.run or args.resume):
         print("Estimate only. Nothing was spent. Re-run with --run --dataset-id", dataset_id, "to run the adaptation.")

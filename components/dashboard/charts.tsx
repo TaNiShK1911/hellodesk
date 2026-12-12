@@ -32,7 +32,7 @@ export function CompareBars({ groups, series }: { groups: { label: string; value
   const width = 560, height = 170, pad = 24
   const step = (width - pad * 2) / groups.length
   const barW = Math.min(34, (step * 0.8) / series.length)
-  return <svg viewBox={`0 0 ${width} ${height + 40}`} role="img" aria-label={`Comparison of ${series.join(" and ")}`} className="chart">
+  return <><svg viewBox={`0 0 ${width} ${height + 24}`} role="img" aria-label={`Comparison of ${series.join(" and ")}`} className="chart">
     <line x1={pad} x2={width - pad} y1={height} y2={height} className="chart-axis" />
     {[0.5, 1].map(t => <line key={t} x1={pad} x2={width - pad} y1={height - t * (height - 24)} y2={height - t * (height - 24)} className="chart-grid" />)}
     {groups.map((g, gi) => {
@@ -48,6 +48,6 @@ export function CompareBars({ groups, series }: { groups: { label: string; value
         <text x={pad + gi * step + step / 2} y={height + 17} textAnchor="middle" className="chart-label">{g.label}</text>
       </g>
     })}
-    {series.map((s, i) => <g key={s} transform={`translate(${pad + i * 120},${height + 30})`}><rect width={9} height={9} rx={2} className={`chart-bar series-${i}`} /><text x={14} y={8} className="chart-label">{s}</text></g>)}
   </svg>
+  <ul className="chart-legend">{series.map((s, i) => <li key={s}><i className={`swatch series-${i}`} />{s}</li>)}</ul></>
 }

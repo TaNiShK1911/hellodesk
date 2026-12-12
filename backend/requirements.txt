@@ -1,0 +1,14 @@
+fastapi>=0.115
+uvicorn[standard]>=0.32
+pydantic>=2.9
+pydantic-settings>=2.6
+sqlalchemy>=2.0
+httpx>=0.27
+websockets>=13
+langgraph>=0.2
+python-multipart>=0.0.9
+# Optional: Postgres / Supabase (set DATABASE_URL=postgresql+psycopg://...)
+# psycopg[binary]>=3.2
+# Dev
+pytest>=8
+pytest-asyncio>=0.24

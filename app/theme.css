@@ -1,0 +1,41 @@
+.theme-root { min-height:100vh; background:var(--canvas); color:var(--ink); }
+dialog.call-backdrop { width:100%; height:100%; max-width:none; max-height:none; margin:0; padding:0; border:0; }
+dialog.call-backdrop::backdrop { background:transparent; }
+.theme-toggle { display:inline-grid; place-items:center; flex-shrink:0; width:40px; height:40px; padding:0; border:1px solid var(--line); border-radius:10px; background:var(--paper); color:var(--ink); }
+.theme-toggle:hover { background:var(--soft); }
+.access-header-actions { display:flex; align-items:center; gap:20px; }
+.landing-header,.access-header,.topbar { position:sticky; top:0; z-index:5; }
+.landing-header,.access-header { max-width:none; width:100%; background:inherit; border-bottom:1px solid var(--line); }
+.access-header { margin:0 auto; flex-shrink:0; }
+.topbar { background:var(--paper); }
+.topbar-start { display:flex; align-items:center; gap:14px; min-width:0; }
+.sidebar-toggle { display:grid; place-items:center; flex-shrink:0; width:38px; height:38px; padding:0; border:1px solid var(--line); border-radius:9px; background:var(--paper); color:var(--ink); }
+.sidebar-toggle:hover { background:var(--soft); }
+@media(min-width:641px) {
+  .sidebar-collapsed { width:76px; padding-inline:12px; }
+  .sidebar-collapsed .brand { justify-content:center; padding-inline:0; }
+  .sidebar-collapsed .brand > div:last-child,.sidebar-collapsed .workspace,.sidebar-collapsed .nav-label,.sidebar-collapsed .nav-item span,.sidebar-collapsed .help-card,.sidebar-collapsed .profile > div:last-child { display:none; }
+  .sidebar-collapsed .nav-list { padding-top:16px; }
+  .sidebar-collapsed .nav-item,.sidebar-collapsed .profile { justify-content:center; }
+}
+@media(max-width:640px) { .sidebar-collapsed { display:none; }.topbar-start { gap:8px; }.sidebar-toggle { width:36px; height:36px; } }
+.landing-features,.landing-how { scroll-margin-top:90px; }
+.sign-out-link { display:inline-flex; align-items:center; gap:7px; min-height:40px; padding:0 10px; border:1px solid var(--line); border-radius:9px; background:var(--paper); color:var(--ink); font-size:12px; font-weight:700; white-space:nowrap; }
+.sign-out-link:hover { background:var(--soft); }
+@media(max-width:640px) { .breadcrumb > span { display:none; }.topbar-right { gap:8px; } }
+.theme-dark { color-scheme:dark; --ink:#e5f2eb; --muted:#a5bcb0; --line:#344d41; --green:#86d6b3; --soft:#263f33; --paper:#1c3028; --canvas:#12221c; }
+.theme-dark .landing,.theme-dark .access-page { background:var(--canvas); color:var(--ink); }
+.theme-dark .sidebar,.theme-dark .topbar,.theme-dark .metric,.theme-dark .panel,.theme-dark .access-card,.theme-dark .feature-cards article,.theme-dark .call-panel,.theme-dark .date-pill,.theme-dark .outline-button,.theme-dark .art-chip,.theme-dark .visual-tag { background:var(--paper); color:var(--ink); border-color:var(--line); }
+.theme-dark .landing-trust,.theme-dark .landing-how,.theme-dark .welcome-banner,.theme-dark .help-card,.theme-dark .access-notice,.theme-dark .assistant-identity,.theme-dark .call-notice { background:#233d30; color:#c6ddd0; border-color:var(--line); }
+.theme-dark .landing-kicker > span,.theme-dark .feature-cards article > span,.theme-dark .access-mobile-icon,.theme-dark .access-quote svg,.theme-dark .metric-icon,.theme-dark .empty-icon,.theme-dark .assistant-icon,.theme-dark .workspace-icon,.theme-dark .help-icon,.theme-dark .chip-icon,.theme-dark .call-avatar,.theme-dark .visual-tag > span { background:#304e3f; color:#9bdfbc; }
+.theme-dark .nav-item { color:#abc4b6; }.theme-dark .nav-item:hover,.theme-dark .nav-item.active { background:#304e3f; color:#b1e8c9; }
+.theme-dark .landing-nav a,.theme-dark .landing-signin,.theme-dark .secondary-link,.theme-dark .back-home,.theme-dark .breadcrumb strong,.theme-dark .connection,.theme-dark .metric-top,.theme-dark .setup-list,.theme-dark .access-fields label,.theme-dark .access-quote strong { color:#c3dbce; }
+.theme-dark .landing-hero-copy > p,.theme-dark .feature-intro > p,.theme-dark .landing-how p,.theme-dark .access-intro > p,.theme-dark .feature-cards p,.theme-dark .access-card > p,.theme-dark .welcome-content p,.theme-dark .hero-note,.theme-dark .landing-trust,.theme-dark .date-pill,.theme-dark .metric-note,.theme-dark .landing-footer,.theme-dark .landing-footer > div { color:#acc5b7; }
+.theme-dark .welcome-content h2,.theme-dark .visual-tag b,.theme-dark .assistant-identity strong { color:var(--ink); }
+.theme-dark .landing-kicker,.theme-dark .banner-kicker,.theme-dark .eyebrow,.theme-dark .access-label,.theme-dark .text-link,.theme-dark .help-card button,.theme-dark .access-switch a { color:#9bdfbc; }
+.theme-dark .landing-nav-cta,.theme-dark .primary-link,.theme-dark .demo-link,.theme-dark .welcome-content button,.theme-dark .call-close,.theme-dark .brand-mark,.theme-dark .site-logo-mark { background:#287f6d; color:#fff; }
+.theme-dark .landing-nav-cta:hover,.theme-dark .primary-link:hover,.theme-dark .demo-link:hover,.theme-dark .welcome-content button:hover,.theme-dark .call-close:hover { background:#216b58; }
+.theme-dark .access-fields input,.theme-dark .access-fields button { background:#263c31; color:#a6bdb0; border-color:var(--line); }.theme-dark .access-fields input::placeholder { color:#a6bdb0; }.theme-dark .access-divider span,.theme-dark .table-head,.theme-dark .setup-list > div,.theme-dark .access-switch { border-color:var(--line); }.theme-dark .access-divider span { background:var(--line); }
+.theme-dark .avatar,.theme-dark .top-avatar { background:#3d5f4c; color:#e5f2eb; }.theme-dark .art-circle { background:#3d6a51; box-shadow:0 0 0 17px #304e3f; }.theme-dark .art-ring { border-color:#3d6a51; }.theme-dark .art-wave i { background:#a0dfbc; }.theme-dark .call-backdrop { background:rgba(0,0,0,.65); }
+@media(max-width:640px) { .landing-actions { gap:8px; }.access-header-actions { gap:10px; }.theme-toggle { width:38px; height:38px; }.topbar-right .connection { display:none; } }
+@media(max-width:400px) { .landing-signin { display:none; }.landing-header .site-logo { font-size:18px; gap:5px; }.landing-actions { gap:5px; }.landing-nav-cta { white-space:nowrap; padding:10px 7px; gap:4px; }.back-home span { display:none; }.back-home { justify-content:center; width:36px; height:36px; }.access-header-actions { gap:4px; } }

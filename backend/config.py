@@ -1,0 +1,74 @@
+"""Runtime settings, loaded from environment variables (and a repo-root .env file).
+
+Everything defaults to mock mode so the app runs with zero API keys.
+"""
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=REPO_ROOT / ".env", extra="ignore")
+
+    app_env: str = "dev"
+    log_level: str = "INFO"
+    database_url: str = f"sqlite:///{(REPO_ROOT / 'data' / 'hellodesk.db').as_posix()}"
+    cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
+    demo_business_id: int = 1
+
+    # Mock switches: real providers are only used when these are 0 AND keys are set.
+    mock_voice: bool = True
+    mock_llm: bool = True
+    mock_notify: bool = True
+
+    # Agent behaviour
+    classifier: str = "generic"  # generic | adapted
+    handoff_threshold: float = 0.6
+    max_call_seconds: int = 600
+    max_message_chars: int = 500
+
+    # Gnani (voice) -- unverified, see TODO_VERIFY.md
+    gnani_api_key: str = ""
+    gnani_base_url: str = ""
+    # LLM provider
+    llm_provider: str = ""
+    llm_api_key: str = ""
+    llm_model: str = ""
+    # Adaption (dataset optimization / training) -- unverified
+    adaption_api_key: str = ""
+    adaption_base_url: str = ""
+    # Supabase (optional; DATABASE_URL is what the backend actually uses)
+    supabase_url: str = ""
+    supabase_service_key: str = ""
+    # Owner notifications
+    twilio_account_sid: str = ""
+    twilio_auth_token: str = ""
+    twilio_from: str = ""
+    owner_notify_to: str = ""
+    telegram_bot_token: str = ""
+    telegram_chat_id: str = ""
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def _default_db(cls, v):
+        # `DATABASE_URL=` (blank, as in .env.example) means "use the local SQLite default".
+        return v or f"sqlite:///{(REPO_ROOT / 'data' / 'hellodesk.db').as_posix()}"
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def secret_values(self) -> list[str]:
+        vals = [self.gnani_api_key, self.llm_api_key, self.adaption_api_key, self.supabase_service_key,
+                self.twilio_auth_token, self.telegram_bot_token]
+        return [v for v in vals if v]
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

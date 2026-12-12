@@ -6,6 +6,9 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
+from fastapi.responses import JSONResponse
+
+from backend import security
 from backend.api import rest, ws_call
 from backend.config import get_settings
 from backend.db.seed import seed_db
@@ -39,7 +42,18 @@ def create_app() -> FastAPI:
     @app.middleware("http")
     async def access_log(request: Request, call_next):
         started = time.perf_counter()
+        if request.url.path.startswith("/api") and request.method != "OPTIONS":
+            ip = security.client_ip(request.client, request.headers)
+            write = request.method in ("POST", "PUT", "PATCH", "DELETE")
+            current = get_settings()  # read per request so limits can be changed without rebuilding the app
+            limiter, limit = (security.rest_writes, current.rate_limit_write_per_minute) if write else (security.rest_reads, current.rate_limit_per_minute)
+            wait = limiter.hit(ip, limit, 60)
+            if wait is not None:
+                return JSONResponse({"detail": "Too many requests. Slow down and try again shortly."}, status_code=429,
+                                    headers={"Retry-After": str(int(wait) + 1), **security.SECURITY_HEADERS})
         response = await call_next(request)
+        for name, value in security.SECURITY_HEADERS.items():
+            response.headers.setdefault(name, value)
         log.info("request", extra={"method": request.method, "path": request.url.path, "status": response.status_code,
                                    "ms": round((time.perf_counter() - started) * 1000)})
         return response

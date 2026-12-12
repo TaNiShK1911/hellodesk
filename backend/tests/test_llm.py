@@ -71,11 +71,13 @@ def test_get_llm_selection(monkeypatch):
     assert isinstance(get_llm(), MockLLM)  # misconfigured: safe fallback
 
 
-async def test_classifier_switch_and_adapted_override():
-    assert type(get_classifier("adapted", MockLLM())) is Classifier  # no trained model yet: falls back to generic
+async def test_classifier_switch_and_adapted_override(monkeypatch):
+    from backend.agent import classifier
+    monkeypatch.setattr(classifier, "load_adapted_predictor", lambda: None)  # independent of any model on disk
+    assert type(get_classifier("adapted", MockLLM())) is Classifier  # no trained model: falls back to generic
     adapted = AdaptedClassifier(MockLLM(), predictor=lambda text: ("faq", 0.51, True))
     u = await adapted.classify("book a check-up tomorrow", today=TODAY, awaiting=None, language="en")
-    assert (u.intent, u.confidence, u.wants_human) == ("faq", 0.51, True)
+    assert (u.intent, u.confidence, u.model_handoff) == ("faq", 0.51, True)
     assert u.slots["service"] == "Check-up"  # slots still come from the generic path
     mid_flow = await adapted.classify("tomorrow", today=TODAY, awaiting="date", language="en")
     assert mid_flow.intent == "other"  # small model is not used for mid-flow answers

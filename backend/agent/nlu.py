@@ -97,6 +97,7 @@ class Understanding:
     goodbye: bool = False
     greeting: bool = False
     faq_topic: str | None = None
+    model_handoff: bool = False  # set by the adapted classifier's handoff head
 
 
 def normalize(text: str) -> str:

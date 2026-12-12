@@ -36,3 +36,10 @@ __pycache__/
 .venv/
 /data/
 ml/results/*.tmp
+
+# ml: the served adapter (a few MB) is committed; temporary copies and downloads are not
+/ml/models/_*
+/ml/data/adaption_download.jsonl
+/ml/data/adaption_train.csv
+/ml/results/generic_cache.json
+/ml/results/retrain_status.json

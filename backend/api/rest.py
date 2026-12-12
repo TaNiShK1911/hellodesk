@@ -6,14 +6,17 @@ wall-clock times and returned without a zone.
 """
 import json
 import re
+import subprocess
+import sys
 from collections import Counter
 from datetime import datetime, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from backend import security
 from backend.agent.llm import llm_mode
 from backend.agent.nlu import INTENTS
 from backend.config import REPO_ROOT, get_settings
@@ -268,7 +271,10 @@ def load_eval_results() -> dict | None:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-    return data if isinstance(data, dict) else None
+    if not isinstance(data, dict):
+        return None
+    data.pop("errors", None)  # per-example error lists are for the demo scripts, not the dashboard
+    return data
 
 
 @router.get("/insights")
@@ -293,6 +299,56 @@ def insights(days: int = Query(14, ge=7, le=90), s: Session = Depends(get_sessio
     }
 
 
+# ---------------- retraining (continuous learning) ----------------
+RETRAIN_STATUS = RESULTS_DIR / "retrain_status.json"
+_retrain_proc: subprocess.Popen | None = None
+_reloaded_for: str | None = None
+
+
+def _read_json(path) -> dict | None:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def _pending_corrections(s: Session) -> int:
+    return s.scalar(select(func.count(Correction.id)).where(Correction.used_in_training_at.is_(None))) or 0
+
+
+@router.post("/retrain", status_code=202)
+def start_retrain(request: Request, s: Session = Depends(get_session)):
+    """Runs ml/retrain.py as a separate process (it trains on the GPU/CPU for a minute or two)."""
+    global _retrain_proc
+    if security.retrains.hit(security.client_ip(request.client, request.headers), 3, 600) is not None:
+        raise HTTPException(429, "Retraining is limited to 3 starts per 10 minutes.")
+    if _retrain_proc is not None and _retrain_proc.poll() is None:
+        raise HTTPException(409, "A retrain is already running")
+    if not _pending_corrections(s):
+        raise HTTPException(409, "No new corrections to learn from yet. Mark a wrong intent in a call transcript first.")
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    RETRAIN_STATUS.write_text(json.dumps({"state": "running", "message": "Starting", "updated_at": datetime.utcnow().isoformat() + "Z"}), encoding="utf-8")
+    log = open(RESULTS_DIR / "retrain.log", "wb")
+    _retrain_proc = subprocess.Popen([sys.executable, str(REPO_ROOT / "ml" / "retrain.py")], cwd=REPO_ROOT, stdout=log, stderr=subprocess.STDOUT)
+    return {"state": "running"}
+
+
+@router.get("/retrain/status")
+def retrain_status(s: Session = Depends(get_session)):
+    global _reloaded_for
+    status = _read_json(RETRAIN_STATUS) or {"state": "idle", "message": "No retrain has run yet."}
+    if status["state"] == "running" and (_retrain_proc is None or _retrain_proc.poll() is not None) and _retrain_proc is not None:
+        status = _read_json(RETRAIN_STATUS) or status  # the process ended: re-read what it wrote
+        if status["state"] == "running":
+            status = {"state": "failed", "message": "The retrain process stopped unexpectedly.", "updated_at": status.get("updated_at")}
+    if status["state"] == "finished" and status.get("changed") and _reloaded_for != status.get("updated_at"):
+        _reloaded_for = status.get("updated_at")
+        if "ml.predict" in sys.modules:  # a promoted model replaces the one cached in this process
+            sys.modules["ml.predict"].reload()
+    return {**status, "pending_corrections": _pending_corrections(s), "last": _read_json(RESULTS_DIR / "retrain_latest.json")}
+
+
 # ---------------- settings ----------------
 class SettingsIn(BaseModel):
     name: str | None = Field(None, min_length=1, max_length=120)
@@ -306,7 +362,7 @@ def _settings_payload(s: Session) -> dict:
     biz = s.get(Business, _bid())
     st = get_settings()
     channels = configured_channels()
-    from backend.agent.classifier import load_adapted_predictor
+    from backend.agent.classifier import adapted_model_available
     return {
         "business": {"name": biz.name, "timezone": biz.timezone, "open_time": biz.open_time, "close_time": biz.close_time,
                      "open_days": biz.open_days, "slot_minutes": biz.slot_minutes, "handoff_threshold": biz.handoff_threshold,
@@ -320,8 +376,8 @@ def _settings_payload(s: Session) -> dict:
              "detail": ", ".join(k for k, v in channels.items() if v and k != "log") or "Log only" if not st.mock_notify else "Mock: log only. Set MOCK_NOTIFY=0"},
             {"key": "database", "label": "Database", "mode": "live",
              "detail": "SQLite (local file)" if st.database_url.startswith("sqlite") else "Postgres"},
-            {"key": "adapted_model", "label": "Adapted classifier", "mode": "live" if load_adapted_predictor() else "off",
-             "detail": "Trained model loaded" if load_adapted_predictor() else "No trained model yet (see ml/)"},
+            {"key": "adapted_model", "label": "Adapted classifier", "mode": "live" if adapted_model_available() else "off",
+             "detail": "Trained model available (ml/models/adapted)" if adapted_model_available() else "No trained model yet (see ml/)"},
         ],
     }
 

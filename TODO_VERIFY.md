@@ -71,3 +71,10 @@ To switch on: set `GNANI_API_KEY`, `MOCK_VOICE=0`.
 - Insights shows model-comparison numbers only from `ml/results/latest.json`; with no file it shows an honest empty state. The expected shape is `{generated_at, dataset:{synthetic,test_size,note}, path, models:{<name>:{intent_accuracy, handoff_precision, handoff_recall, avg_latency_ms, cost_per_1k_usd}}}`.
 - The dashboard has no authentication (demo mode, per scope). Anyone who can reach the backend port can read transcripts and phone numbers: do not expose it publicly as is.
 - Calls-per-day buckets use UTC dates; call times are shown in IST.
+
+## Telephony (Task 8): researched, deliberately NOT implemented
+Twilio's public pages (read 2026-12-13) confirm: bidirectional audio uses `<Connect><Stream url="wss://...">` (one stream per call, `wss` only, no query string, parameters via `<Parameter>`, inbound track only, your server must accept secure WebSockets on 443 and validate `X-Twilio-Signature`); outbound calls to India must come from non-Indian numbers; commercial calls need recipient consent (TRAI).
+**Could not confirm**: whether local +91 numbers are sold at all, KYC/approval time, any India price, trial-account limits (the help article would not load), and the Media Streams audio encoding (mulaw 8 kHz is the commonly used format but the page that documents it was not read). Building the bridge also needs a paid Twilio account, a number, and a public wss URL (ngrok), i.e. credentials and money, so it was skipped rather than written blind. The existing pipeline is ready for it: a Twilio bridge would only need to feed 8 kHz audio into `CallSession.handle_audio` (Gnani STT accepts `x-sample-rate: 8000` on its realtime API) and request mulaw/8 kHz TTS (`container: mulaw` is documented for Gnani TTS).
+
+## Security (Task 7)
+See SECURITY.md. Verified by tests (95 backend tests) and the browser test; the production CSP was checked against the running app by `scripts/e2e/run.py`.

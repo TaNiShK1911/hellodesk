@@ -5,6 +5,7 @@ adapted: a small model trained from call transcripts (ml/, Task 6). It replaces 
          handoff decision; slot extraction still comes from the generic path. Until a trained model is
          available the adapted classifier reports itself unavailable and falls back to generic.
 """
+import asyncio
 import logging
 from datetime import date
 
@@ -34,17 +35,23 @@ class AdaptedClassifier(Classifier):
     async def classify(self, text, *, today, awaiting, language) -> Understanding:
         u = await self.llm.understand(text, today=today, awaiting=awaiting, language=language)
         if awaiting is None:  # the small model is trained on first utterances, not mid-flow answers
-            intent, confidence, handoff = self.predictor(text)
+            intent, confidence, handoff = await asyncio.to_thread(self.predictor, text)
             u.intent, u.confidence = intent, confidence
-            u.wants_human = u.wants_human or handoff
+            u.model_handoff = handoff
         return u
+
+
+def adapted_model_available() -> bool:
+    """Cheap check (no torch import): is there a trained model on disk?"""
+    from backend.config import REPO_ROOT
+    return (REPO_ROOT / "ml" / "models" / "adapted" / "config.json").is_file()
 
 
 def load_adapted_predictor():
     """Returns a predictor from ml/ if a trained model exists, else None (wired up in Task 6)."""
     try:
         from ml.predict import load_predictor  # type: ignore[import-not-found]
-    except ImportError:
+    except ImportError:  # ml extras (torch, peft) not installed
         return None
     try:
         return load_predictor()

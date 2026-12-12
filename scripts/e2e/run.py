@@ -1,5 +1,5 @@
 """Start backend + built frontend as children, run the browser test, then stop exactly those children."""
-import os, subprocess, sys, tempfile, time, urllib.request
+import os, shutil, subprocess, sys, tempfile, time, urllib.request
 
 """Browser test of the dashboard. Starts the backend (throwaway SQLite, all mocks, no alerts sent) and the built
 frontend (run `pnpm build` first), drives them with Playwright, then stops only its own child processes.
@@ -12,7 +12,7 @@ os.makedirs(shots, exist_ok=True)
 
 db = os.path.join(tempfile.mkdtemp(), "e2e.db").replace("\\", "/")
 env = {**os.environ, "DATABASE_URL": f"sqlite:///{db}", "MOCK_VOICE": "1", "MOCK_LLM": "1", "MOCK_NOTIFY": "1",
-       "CORS_ORIGINS": "http://localhost:3000"}
+       "CORS_ORIGINS": "http://localhost:3000", "PYTHONIOENCODING": "utf-8"}
 procs = []
 
 
@@ -38,6 +38,29 @@ def stop():
         subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)], capture_output=True)
 
 
+# The retrain step really trains and may promote a model: snapshot the ML state and put it back afterwards.
+ml_backup = os.path.join(scratch, "ml_backup")
+shutil.rmtree(ml_backup, ignore_errors=True)
+for name in ("models", "results"):
+    if os.path.isdir(os.path.join(root, "ml", name)):
+        shutil.copytree(os.path.join(root, "ml", name), os.path.join(ml_backup, name))
+corr = os.path.join(root, "ml", "data", "corrections.jsonl")
+corr_existed = os.path.exists(corr)
+if corr_existed:
+    shutil.copy(corr, os.path.join(ml_backup, "corrections.jsonl"))
+
+
+def restore_ml():
+    for name in ("models", "results"):
+        if os.path.isdir(os.path.join(ml_backup, name)):
+            shutil.rmtree(os.path.join(root, "ml", name), ignore_errors=True)
+            shutil.copytree(os.path.join(ml_backup, name), os.path.join(root, "ml", name))
+    if corr_existed:
+        shutil.copy(os.path.join(ml_backup, "corrections.jsonl"), corr)
+    elif os.path.exists(corr):
+        os.remove(corr)
+
+
 try:
     start([sys.executable, "-m", "uvicorn", "backend.main:app", "--port", "8000"], root)
     start(["node", "node_modules/next/dist/bin/next", "start", "-p", "3000"], root)
@@ -48,3 +71,4 @@ try:
     print(r.stdout[-4000:], r.stderr[-1500:])
 finally:
     stop()
+    restore_ml()

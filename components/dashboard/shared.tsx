@@ -51,7 +51,7 @@ export function PageHeading({ eyebrow, title, description, children }: { eyebrow
   return <div className="page-heading detail-heading"><div><div className="eyebrow">{eyebrow}</div><h1>{title}</h1><p>{description}</p></div>{children}</div>
 }
 
-/** Renders text from callers as plain text only. React escapes it; never use dangerouslySetInnerHTML for transcripts. */
+/** Renders text from callers as plain text only. React escapes it, so transcripts are never interpreted as markup. */
 export function PlainText({ text }: { text: string }) {
   return <>{text}</>
 }

@@ -45,8 +45,13 @@ export type ModelMetrics = {
   avg_latency_ms: number | null; cost_per_1k_usd: number | null
 }
 export type Evaluation = {
-  generated_at?: string; dataset?: { name?: string; synthetic?: boolean; test_size?: number; note?: string }
+  generated_at?: string; generation?: number; tag?: string; subsets?: Record<string, Record<string, ModelMetrics & { n?: number }>>; dataset?: { name?: string; synthetic?: boolean; test_size?: number; note?: string }
   path?: string; models: Record<string, ModelMetrics>; note?: string
+}
+export type RetrainStatus = {
+  state: "idle" | "running" | "finished" | "failed"; message: string; updated_at?: string; changed?: boolean; pending_corrections: number
+  last: null | { promoted: boolean; corrections_used: number; fixed: number; broken: number; seconds: number
+    test_intent_accuracy: { old: number | null; new: number }; examples: { text: string; correct: string; old: string; new: string; fixed: boolean; broken: boolean }[]; note: string }
 }
 export type Insights = {
   total_calls: number; calls_per_day: { date: string; count: number }[]; outcomes: Record<string, number>

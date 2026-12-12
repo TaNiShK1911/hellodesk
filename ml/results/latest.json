@@ -1,0 +1,446 @@
+{
+ "generated_at": "2026-12-12T21:19:37.861420Z",
+ "tag": "baseline",
+ "generation": 2,
+ "dataset": {
+  "name": "hellodesk-synthetic-v1",
+  "synthetic": true,
+  "test_size": 101,
+  "test_conversations": 50,
+  "note": "SYNTHETIC test conversations generated from templates (not real calls). Headline numbers use request turns; half the test conversations use phrasing never seen in training."
+ },
+ "path": "Local LoRA fine-tune of google/muril-base-cased",
+ "models": {
+  "Rules baseline": {
+   "n": 101,
+   "failed": 0,
+   "intent_accuracy": 0.7821782178217822,
+   "intent_macro_f1": 0.7545242611032085,
+   "handoff_precision": 0.375,
+   "handoff_recall": 0.9,
+   "handoff_positives": 10,
+   "avg_latency_ms": 1.4678316831555318,
+   "cost_per_1k_usd": 0.0
+  },
+  "Generic LLM (gemini-3.1-flash-lite)": {
+   "n": 101,
+   "failed": 0,
+   "intent_accuracy": 0.9900990099009901,
+   "intent_macro_f1": 0.9873015873015873,
+   "handoff_precision": 0.9090909090909091,
+   "handoff_recall": 1.0,
+   "handoff_positives": 10,
+   "avg_latency_ms": 1745.784843564396,
+   "tokens_per_1k": 477595,
+   "cost_per_1k_usd": null
+  },
+  "Adapted (synthetic data)": {
+   "n": 101,
+   "failed": 0,
+   "intent_accuracy": 0.8811881188118812,
+   "intent_macro_f1": 0.8119186856028962,
+   "handoff_precision": 0.6153846153846154,
+   "handoff_recall": 0.8,
+   "handoff_positives": 10,
+   "avg_latency_ms": 37.564396039526024,
+   "cost_per_1k_usd": 0.0,
+   "trained_on": "synthetic data",
+   "train_rows": 927
+  }
+ },
+ "subsets": {
+  "unseen_phrasing": {
+   "Rules baseline": {
+    "n": 49,
+    "failed": 0,
+    "intent_accuracy": 0.6122448979591837,
+    "intent_macro_f1": 0.40901875901875906,
+    "handoff_precision": 0.25,
+    "handoff_recall": 0.8333333333333334,
+    "handoff_positives": 6,
+    "avg_latency_ms": 1.3159755103237218
+   },
+   "Generic LLM (gemini-3.1-flash-lite)": {
+    "n": 49,
+    "failed": 0,
+    "intent_accuracy": 1.0,
+    "intent_macro_f1": 1.0,
+    "handoff_precision": 1.0,
+    "handoff_recall": 1.0,
+    "handoff_positives": 6,
+    "avg_latency_ms": 1737.8564979591124
+   },
+   "Adapted (synthetic data)": {
+    "n": 49,
+    "failed": 0,
+    "intent_accuracy": 0.7551020408163265,
+    "intent_macro_f1": 0.5913390874691183,
+    "handoff_precision": 0.4444444444444444,
+    "handoff_recall": 0.6666666666666666,
+    "handoff_positives": 6,
+    "avg_latency_ms": 37.890644897873116
+   }
+  },
+  "noisy": {
+   "Rules baseline": {
+    "n": 21,
+    "failed": 0,
+    "intent_accuracy": 0.7142857142857143,
+    "intent_macro_f1": 0.5936507936507937,
+    "handoff_precision": 0.25,
+    "handoff_recall": 0.5,
+    "handoff_positives": 2,
+    "avg_latency_ms": 1.197376190508034
+   },
+   "Generic LLM (gemini-3.1-flash-lite)": {
+    "n": 21,
+    "failed": 0,
+    "intent_accuracy": 1.0,
+    "intent_macro_f1": 1.0,
+    "handoff_precision": 1.0,
+    "handoff_recall": 1.0,
+    "handoff_positives": 2,
+    "avg_latency_ms": 1479.1636380953041
+   },
+   "Adapted (synthetic data)": {
+    "n": 21,
+    "failed": 0,
+    "intent_accuracy": 0.8571428571428571,
+    "intent_macro_f1": 0.6538461538461539,
+    "handoff_precision": 0.5,
+    "handoff_recall": 1.0,
+    "handoff_positives": 2,
+    "avg_latency_ms": 38.17133809536158
+   }
+  },
+  "all_turns": {
+   "Rules baseline": {
+    "n": 210,
+    "failed": 0,
+    "intent_accuracy": 0.8904761904761904,
+    "intent_macro_f1": 0.7694256585173394,
+    "handoff_precision": 0.16666666666666666,
+    "handoff_recall": 0.9,
+    "handoff_positives": 10,
+    "avg_latency_ms": 1.2901019047820315
+   },
+   "Generic LLM (gemini-3.1-flash-lite)": {
+    "n": 210,
+    "failed": 0,
+    "intent_accuracy": 0.9904761904761905,
+    "intent_macro_f1": 0.982243065576399,
+    "handoff_precision": 0.9090909090909091,
+    "handoff_recall": 1.0,
+    "handoff_positives": 10,
+    "avg_latency_ms": 1786.9650009523996
+   },
+   "Adapted (synthetic data)": {
+    "n": 210,
+    "failed": 0,
+    "intent_accuracy": 0.9428571428571428,
+    "intent_macro_f1": 0.8184230417313124,
+    "handoff_precision": 0.5714285714285714,
+    "handoff_recall": 0.8,
+    "handoff_positives": 10,
+    "avg_latency_ms": 37.14971571432778
+   }
+  }
+ },
+ "errors": {
+  "Rules baseline": [
+   {
+    "text": "do you have any slots next monday",
+    "truth": "book",
+    "predicted": "other",
+    "truth_handoff": false,
+    "predicted_handoff": false
+   },
+   {
+    "text": "do you have any slots on friday",
+    "truth": "book",
+    "predicted": "other",
+    "truth_handoff": false,
+    "predicted_handoff": false
+   },
+   {
+    "text": "रद्द करने की क्या पॉलिसी है?",
+    "truth": "faq",
+    "predicted": "cancel",
+    "truth_handoff": false,
+    "predicted_handoff": false
+   },
+   {
+    "text": "Monday ko shaam 5 baje tak aa sakta hoon kya?",
+    "truth": "book",
+    "predicted": "other",
+    "truth_handoff": false,
+    "predicted_handoff": false
+   },
+   {
+    "text": "Cheers, that's everything",
+    "truth": "other",
+    "predicted": "other",
+    "truth_handoff": false,
+    "predicted_handoff": true
+   },
+   {
+    "text": "Cheers, that's everything",
+    "truth": "other",
+    "predicted": "other",
+    "truth_handoff": false,
+    "predicted_handoff": true
+   },
+   {
+    "text": "Something came up, can we push my visit to on Friday?",
+    "truth": "reschedule",
+    "predicted": "book",
+    "truth_handoff": false,
+    "predicted_handoff": false
+   },
+   {
+    "text": "woh meri booking hata do",
+    "truth": "cancel",
+    "predicted": "book",
+    "truth_handoff": false,
+    "predicted_handoff": false
+   },
+   {
+    "text": "Hey, is this Smile Dental?",
+    "truth": "other",
+    "predicted": "other",
+    "truth_handoff": false,
+    "predicted_handoff": true
+   },
+   {
+    "text": "Could you fit me in on Saturday around 5 pm?",
+    "truth": "book",
+    "predicted": "other",
+    "truth_handoff": false,
+    "predicted_handoff": false
+   },
+   {
+    "text": "I've repeated myself three times already",
+    "truth": "handoff",
+    "predicted": "other",
+    "truth_handoff": true,
+    "predicted_handoff": true
+   },
+   {
+    "text": "दाँत दिखाने आना है परसों",
+    "truth": "book",
+    "predicted": "other",
+    "truth_handoff": false,
+    "predicted_handoff": false
+   },
+   {
+    "text": "मैं तीन बार बता चुका हूँ",
+    "truth": "handoff",
+    "predicted": "other",
+    "truth_handoff": true,
+    "predicted_handoff": true
+   },
+   {
+    "text": "मेरा आना नहीं हो पाएगा, इसे रहने दीजिए",
+    "truth": "cancel",
+    "predicted": "other",
+    "truth_handoff": false,
+    "predicted_handoff": false
+   },
+   {
+    "text": "woh aapne aapne zyada paise le liye hain",
+    "truth": "handoff",
+    "predicted": "faq",
+    "truth_handoff": true,
+    "predicted_handoff": false
+   },
+   {
+    "text": "bahut shukrriya bas yahi",
+    "truth": "other",
+    "predicted": "other",
+    "truth_handoff": false,
+    "predicted_handoff": true
+   },
+   {
+    "text": "meri booking hata do",
+    "truth": "cancel",
+    "predicted": "book",
+    "truth_handoff": false,
+    "predicted_handoff": false
+   },
+   {
+    "text": "दात दिखाने आना है परसों",
+    "truth": "book",
+    "predicted": "other",
+    "truth_handoff": false,
+    "predicted_handoff": false
+   },
+   {
+    "text": "क्या कल कोई स्लॉट खाली है?",
+    "truth": "book",
+    "predicted": "other",
+    "truth_handoff": false,
+    "predicted_handoff": false
+   },
+   {
+    "text": "what would i be looking at paying for a root chheckup",
+    "truth": "faq",
+    "predicted": "other",
+    "truth_handoff": false,
+    "predicted_handoff": true
+   },
+   {
+    "text": "Cheers, that's everything",
+    "truth": "other",
+    "predicted": "other",
+    "truth_handoff": false,
+    "predicted_handoff": true
+   },
+   {
+    "text": "main teen baar bata chuka hoon",
+    "truth": "handoff",
+    "predicted": "other",
+    "truth_handoff": true,
+    "predicted_handoff": true
+   },
+   {
+    "text": "Could you fit me in next Monday around 3:30 pm?",
+    "truth": "book",
+    "predicted": "other",
+    "truth_handoff": false,
+    "predicted_handoff": false
+   },
+   {
+    "text": "Cheers, that's everything",
+    "truth": "other",
+    "predicted": "other",
+    "truth_handoff": false,
+    "predicted_handoff": true
+   },
+   {
+    "text": "Cheers, that's everything",
+    "truth": "other",
+    "predicted": "other",
+    "truth_handoff": false,
+    "predicted_handoff": true
+   }
+  ],
+  "Generic LLM (gemini-3.1-flash-lite)": [
+   {
+    "text": "mujhe doctor se milna hai aaj",
+    "truth": "book",
+    "predicted": "handoff",
+    "truth_handoff": false,
+    "predicted_handoff": true
+   }
+  ],
+  "Adapted (synthetic data)": [
+   {
+    "text": "Monday ko shaam 5 baje tak aa sakta hoon kya?",
+    "truth": "book",
+    "predicted": "faq",
+    "truth_handoff": false,
+    "predicted_handoff": false
+   },
+   {
+    "text": "umm I'd like to call off my visit",
+    "truth": "cancel",
+    "predicted": "cancel",
+    "truth_handoff": false,
+    "predicted_handoff": true
+   },
+   {
+    "text": "सूजन के लिए सबसे अच्छी गोली कौन सी है?",
+    "truth": "handoff",
+    "predicted": "faq",
+    "truth_handoff": true,
+    "predicted_handoff": false
+   },
+   {
+    "text": "Something came up, can we push my visit to on Friday?",
+    "truth": "reschedule",
+    "predicted": "handoff",
+    "truth_handoff": false,
+    "predicted_handoff": true
+   },
+   {
+    "text": "woh meri booking hata do",
+    "truth": "cancel",
+    "predicted": "reschedule",
+    "truth_handoff": false,
+    "predicted_handoff": false
+   },
+   {
+    "text": "सूजन के लिए सबसे अच्छी गोली कौन सी है?",
+    "truth": "handoff",
+    "predicted": "faq",
+    "truth_handoff": true,
+    "predicted_handoff": false
+   },
+   {
+    "text": "Hey, is this Smile Dental?",
+    "truth": "other",
+    "predicted": "faq",
+    "truth_handoff": false,
+    "predicted_handoff": false
+   },
+   {
+    "text": "मेरा आना नहीं हो पाएगा, इसे रहने दीजिए",
+    "truth": "cancel",
+    "predicted": "cancel",
+    "truth_handoff": false,
+    "predicted_handoff": true
+   },
+   {
+    "text": "woh aapne aapne zyada paise le liye hain",
+    "truth": "handoff",
+    "predicted": "cancel",
+    "truth_handoff": true,
+    "predicted_handoff": true
+   },
+   {
+    "text": "meri booking hata do",
+    "truth": "cancel",
+    "predicted": "reschedule",
+    "truth_handoff": false,
+    "predicted_handoff": false
+   },
+   {
+    "text": "Do you charge if I cancel late?",
+    "truth": "faq",
+    "predicted": "cancel",
+    "truth_handoff": false,
+    "predicted_handoff": true
+   },
+   {
+    "text": "Chers, that's everything",
+    "truth": "other",
+    "predicted": "handoff",
+    "truth_handoff": false,
+    "predicted_handoff": true
+   },
+   {
+    "text": "Hey, is this Smile Dental?",
+    "truth": "other",
+    "predicted": "faq",
+    "truth_handoff": false,
+    "predicted_handoff": false
+   },
+   {
+    "text": "Hey, is this Smile Dental?",
+    "truth": "other",
+    "predicted": "faq",
+    "truth_handoff": false,
+    "predicted_handoff": false
+   }
+  ]
+ },
+ "intent_labels": [
+  "book",
+  "reschedule",
+  "cancel",
+  "faq",
+  "handoff",
+  "other"
+ ],
+ "note": "Generic LLM cost is n/a: set GENERIC_PRICE_IN_PER_1M and GENERIC_PRICE_OUT_PER_1M (USD per 1M tokens) to compute it; token counts are measured."
+}

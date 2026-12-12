@@ -124,3 +124,10 @@ button:focus-visible { outline: 3px solid #78bdaa; outline-offset:3px; }
 
 .form-panel { margin-top:14px; } .form-panel input[type="range"] { accent-color:var(--green); padding:0; }
 .bar-chart { max-height:230px; } .chart-wrap { overflow:hidden; }
+
+.subset-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; padding:14px 20px 0; } .subset-grid h3 { font-size:11px; color:var(--muted); font-weight:700; margin-bottom:6px; }
+.subset-row { display:grid; grid-template-columns:1fr auto auto; gap:10px; font-size:11px; padding:5px 0; border-bottom:1px solid var(--line); } .subset-row small { color:var(--muted); }
+.retrain-body { padding:0 20px 6px; font-size:12px; line-height:1.6; } .retrain-last { margin-top:10px; padding:12px; border:1px solid var(--line); border-radius:10px; }
+.retrain-last ul { list-style:none; margin:8px 0; display:flex; flex-direction:column; gap:4px; } .retrain-last small { color:var(--muted); font-size:10px; }
+.retrain-last .fixed { color:#1f6b4f; font-weight:700; } .retrain-last .broken { color:#9a2f2f; font-weight:700; } .theme-dark .retrain-last .fixed { color:#9bdfbc; }
+.spin { animation:spin .9s linear infinite; } @media (max-width:760px) { .subset-grid { grid-template-columns:1fr; } }

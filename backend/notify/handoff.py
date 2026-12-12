@@ -30,6 +30,7 @@ REASONS = {
     "faq_no_answer": "the question was not covered by the clinic information",
     "tool_error": "a booking system error occurred",
     "agent_error": "the assistant hit an error",
+    "model_predicted_handoff": "the assistant's trained model judged this call needs a person",
 }
 WANTS = {"book": "book an appointment", "reschedule": "reschedule an appointment", "cancel": "cancel an appointment",
          "faq": "ask a question", "handoff": "speak to the team"}

@@ -35,6 +35,16 @@ class Settings(BaseSettings):
     handoff_threshold: float = 0.6
     max_call_seconds: int = 600
     max_message_chars: int = 500
+    max_idle_seconds: int = 90  # hang up a call that has been silent this long
+    max_ws_frame_bytes: int = 8192  # JSON control/text frames; audio is capped separately
+
+    # Rate limits (per client address, per minute)
+    rate_limit_per_minute: int = 300  # reads; the dashboard polls several endpoints every few seconds
+    rate_limit_write_per_minute: int = 60
+    ws_connections_per_minute: int = 10
+    ws_max_concurrent_per_ip: int = 3
+    ws_messages_per_10s: int = 40
+    trust_proxy: bool = False
 
     # Gnani (voice) -- unverified, see TODO_VERIFY.md
     gnani_api_key: str = ""

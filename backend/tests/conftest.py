@@ -21,6 +21,23 @@ def mock_providers(monkeypatch):
     get_settings.cache_clear()
 
 
+@pytest.fixture(autouse=True)
+def fresh_rate_limits():
+    from backend import security
+    for limiter in (security.rest_reads, security.rest_writes, security.ws_connects, security.ws_messages, security.retrains):
+        limiter.events.clear()
+    security.ws_open.clear()
+
+
+@pytest.fixture(autouse=True)
+def isolated_results(tmp_path_factory, monkeypatch):
+    """The API reads ml/results/*.json; tests must never see (or write) the real evaluation files."""
+    from backend.api import rest
+    results = tmp_path_factory.mktemp("results")
+    monkeypatch.setattr(rest, "RESULTS_DIR", results)
+    monkeypatch.setattr(rest, "RETRAIN_STATUS", results / "retrain_status.json")
+
+
 @pytest.fixture()
 def db(tmp_path):
     """A fresh, seeded SQLite database per test (seed appointments relative to the real today)."""

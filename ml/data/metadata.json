@@ -1,0 +1,95 @@
+{
+ "synthetic": true,
+ "generator": "ml/generate_synthetic.py",
+ "seed": 20261213,
+ "note": "Template-generated, NOT real calls. Labels are correct by construction. Test = 25 conversations with training-pool phrasing + 25 with phrasing unseen in train/val.",
+ "stats": {
+  "train": {
+   "conversations": 400,
+   "turns": 1644,
+   "intents": {
+    "faq": 118,
+    "other": 1205,
+    "book": 127,
+    "reschedule": 53,
+    "handoff": 101,
+    "cancel": 40
+   },
+   "handoff_rate": 0.075,
+   "request_turns": 733,
+   "request_intents": {
+    "faq": 118,
+    "other": 294,
+    "book": 127,
+    "reschedule": 53,
+    "handoff": 101,
+    "cancel": 40
+   },
+   "unseen_phrasing_turns": 0,
+   "languages": {
+    "hi": 412,
+    "en": 674,
+    "hg": 558
+   },
+   "noisy_share": 0.197
+  },
+  "val": {
+   "conversations": 50,
+   "turns": 233,
+   "intents": {
+    "other": 182,
+    "book": 19,
+    "handoff": 11,
+    "cancel": 6,
+    "reschedule": 9,
+    "faq": 6
+   },
+   "handoff_rate": 0.056,
+   "request_turns": 89,
+   "request_intents": {
+    "other": 38,
+    "book": 19,
+    "handoff": 11,
+    "cancel": 6,
+    "reschedule": 9,
+    "faq": 6
+   },
+   "unseen_phrasing_turns": 0,
+   "languages": {
+    "hi": 67,
+    "en": 99,
+    "hg": 67
+   },
+   "noisy_share": 0.202
+  },
+  "test": {
+   "conversations": 50,
+   "turns": 210,
+   "intents": {
+    "cancel": 10,
+    "other": 149,
+    "book": 18,
+    "handoff": 10,
+    "reschedule": 3,
+    "faq": 20
+   },
+   "handoff_rate": 0.048,
+   "request_turns": 101,
+   "request_intents": {
+    "cancel": 10,
+    "other": 40,
+    "book": 18,
+    "handoff": 10,
+    "reschedule": 3,
+    "faq": 20
+   },
+   "unseen_phrasing_turns": 49,
+   "languages": {
+    "en": 91,
+    "hi": 65,
+    "hg": 54
+   },
+   "noisy_share": 0.195
+  }
+ }
+}

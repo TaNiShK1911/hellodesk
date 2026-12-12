@@ -143,3 +143,25 @@ async def test_settings_roundtrip_and_threshold_takes_effect(client, fixed_db):
                 {"classifier": "magic"}, {"open_time": "9am"}):
         assert client.put("/api/settings", json=bad).status_code == 422
     assert client.put("/api/settings", json={"open_time": "09:00", "close_time": "19:00"}).json()["business"]["open_time"] == "09:00"
+
+
+async def test_retrain_endpoints(client, fixed_db, monkeypatch, tmp_path):
+    monkeypatch.setattr(rest, "RESULTS_DIR", tmp_path)
+    monkeypatch.setattr(rest, "RETRAIN_STATUS", tmp_path / "retrain_status.json")
+    started = []
+
+    class FakeProc:
+        def poll(self):
+            return None
+
+    monkeypatch.setattr(rest.subprocess, "Popen", lambda *a, **k: started.append(a) or FakeProc())
+    assert client.get("/api/retrain/status").json()["state"] == "idle"
+    assert client.post("/api/retrain").status_code == 409  # nothing to learn from yet
+    _, faq, _ = await three_calls(fixed_db)
+    turn = [t for t in client.get(f"/api/calls/{faq}").json()["turns"] if t["role"] == "caller"][0]
+    client.post("/api/corrections", json={"call_turn_id": turn["id"], "kind": "intent", "corrected_intent": "book"})
+    assert client.get("/api/retrain/status").json()["pending_corrections"] == 1
+    assert client.post("/api/retrain").status_code == 202 and len(started) == 1
+    assert client.post("/api/retrain").status_code == 409  # already running
+    (tmp_path / "retrain_status.json").write_text(json.dumps({"state": "finished", "message": "done", "changed": False}))
+    assert client.get("/api/retrain/status").json()["state"] == "finished"

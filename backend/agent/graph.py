@@ -140,6 +140,8 @@ def build_graph(ctx: Ctx):
             reason = "caller_requested_human"
         elif und.out_of_scope:
             reason = f"out_of_scope_{und.out_of_scope}"
+        elif und.model_handoff:
+            reason = "model_predicted_handoff"
         elif und.frustrated:
             reason = "frustration_detected"
         elif not was_in_flow and und.confidence < ctx.threshold:

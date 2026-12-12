@@ -49,7 +49,9 @@ class MockLLM(LLM):
 _SYSTEM = """You are the phone receptionist of Smile Dental, a dental clinic. Analyse ONE caller utterance.
 Today is {today} ({weekday}). The agent just asked for: {awaiting}.
 Return JSON only, with keys:
- intent: one of book, reschedule, cancel, faq, handoff, other  (other = an answer inside an ongoing flow, a greeting, thanks, or unclear)
+ intent: one of book, reschedule, cancel, faq, handoff, other
+   handoff = asks for a person, wants medical advice, makes a complaint, disputes a bill, or is frustrated with the assistant
+   other = an answer inside an ongoing flow (day, time, name, phone, yes/no), a greeting, thanks, goodbye
  confidence: 0..1 for the intent
  slots: object with any of service (Check-up|Cleaning|Filling|Whitening), date (YYYY-MM-DD, resolve 'kal'/'tomorrow'/weekdays from today), time (HH:MM 24h; the clinic is open 10:00-18:00 so '3' means 15:00), name, phone (digits only)
  affirm: true/false/null (yes/no to a confirmation question)
@@ -64,9 +66,11 @@ class GeminiLLM(LLM):
     name = "gemini"
     slow = True
 
-    def __init__(self, api_key: str, model: str, client: httpx.AsyncClient | None = None):
-        self.api_key, self.model, self._client = api_key, model, client
+    def __init__(self, api_key: str, model: str, client: httpx.AsyncClient | None = None, strict: bool = False):
+        self.api_key, self.model, self._client, self.strict = api_key, model, client, strict  # strict: raise instead of falling back (evaluation)
+        self.failures = 0
         self._fallback = MockLLM()
+        self.tokens_in = self.tokens_out = 0  # running totals, used by ml/evaluate.py for cost per classification
 
     async def _generate(self, system: str, user: str) -> str:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent"
@@ -80,6 +84,9 @@ class GeminiLLM(LLM):
         if resp.status_code != 200:
             raise LLMError(f"gemini http {resp.status_code}")  # never include the body or URL (may echo secrets)
         try:
+            usage = resp.json().get("usageMetadata", {})
+            self.tokens_in += usage.get("promptTokenCount", 0)
+            self.tokens_out += usage.get("candidatesTokenCount", 0)
             return resp.json()["candidates"][0]["content"]["parts"][0]["text"]
         except (KeyError, IndexError, ValueError) as exc:
             raise LLMError("gemini bad response") from exc
@@ -92,6 +99,9 @@ class GeminiLLM(LLM):
             data = json.loads(raw)
             return self._merge(rules, data)
         except (LLMError, ValueError, TypeError, AttributeError) as exc:
+            self.failures += 1
+            if self.strict:
+                raise LLMError(str(exc)) from exc
             log.warning("gemini understand failed, using rules", extra={"error": str(exc)[:80]})
             return rules
 

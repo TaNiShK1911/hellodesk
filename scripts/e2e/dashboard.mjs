@@ -100,8 +100,20 @@ await step("knowledge base loads and edits save", async () => {
 await step("insights charts render with data and an honest evaluation empty state", async () => {
   await page.getByRole("button", { name: "Insights" }).click()
   await page.getByText("Calls per day").waitFor()
-  await page.getByText("No evaluation results yet").waitFor()
+  // With ml/results/latest.json present the comparison shows; without it the honest empty state shows.
+  await page.getByText(/Generic vs adapted model|No evaluation results yet/).first().waitFor()
   await shot("insights")
+})
+await step("retrain from the owner's correction (UI -> backend -> ml/retrain.py)", async () => {
+  if (process.env.E2E_SKIP_RETRAIN) return
+  await page.getByText("Teach your receptionist").waitFor()
+  const button = page.getByRole("button", { name: "Retrain", exact: true })
+  await button.waitFor()
+  if (await button.isDisabled()) throw new Error("Retrain is disabled although a correction is waiting")
+  await button.click()
+  await page.getByText(/Retrained and promoted|Not promoted/).waitFor({ timeout: 420000 })
+  await page.getByText(/Last retrain:/).waitFor()
+  await shot("retrain")
 })
 await step("settings shows real integration status and saves", async () => {
   await page.getByRole("button", { name: "Settings" }).first().click()

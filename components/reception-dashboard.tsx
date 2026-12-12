@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { ThemeToggle } from "@/components/theme-provider"
+import { CallPanel } from "@/components/call-panel"
 import { Activity, ArrowDownLeft, ArrowRight, AudioLines, BookOpen, CalendarDays, ChevronDown, CircleHelp, Clock3, Headphones, LayoutDashboard, LogOut, MessageSquareText, Mic, PanelLeftClose, PanelLeftOpen, Phone, PhoneCall, Settings2, ShieldCheck, Sparkles, UsersRound, X } from "lucide-react"
 
 const navigation = [
@@ -57,22 +58,6 @@ function Overview({ onChange, onTry }: { onChange: (section: string) => void; on
 function DetailSection({ section, onChange }: { section: string; onChange: (section: string) => void }) {
   const content = sectionContent[section]
   return <><div className="page-heading detail-heading"><div><div className="eyebrow">{content.eyebrow}</div><h1>{content.title}</h1><p>{content.description}</p></div></div><section className="panel detail-panel"><div className="empty-icon"><Headphones size={22} /></div><h2>{content.empty}</h2><p>{content.detail}</p><button className="outline-button" onClick={() => onChange("Overview")}><ArrowDownLeft size={16} /> Back to overview</button></section></>
-}
-
-function CallPanel({ onClose }: { onClose: () => void }) {
-  const dialogRef = useRef<HTMLDialogElement>(null)
-
-  useEffect(() => {
-    const dialog = dialogRef.current
-    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    dialog?.showModal()
-    return () => {
-      dialog?.close()
-      previousFocus?.focus()
-    }
-  }, [])
-
-  return <dialog ref={dialogRef} className="call-backdrop" aria-labelledby="call-title" aria-describedby="call-description" onCancel={event => { event.preventDefault(); onClose() }} onClick={event => { if (event.target === event.currentTarget) onClose() }}><section className="call-panel"><div className="call-top"><span>HELLODESK RECEPTIONIST</span><button aria-label="Close call panel" onClick={onClose}><X size={19} /></button></div><div className="call-avatar"><AudioLines size={32} /></div><h2 id="call-title">Let’s talk, soon.</h2><p id="call-description">The browser calling experience needs a voice service before it can connect. No microphone audio is being recorded.</p><div className="call-notice"><span /> Voice service not connected</div><button className="call-close" onClick={onClose}>Got it</button><div className="call-languages">Designed for English & Hindi conversations</div></section></dialog>
 }
 
 export default function ReceptionDashboard() {

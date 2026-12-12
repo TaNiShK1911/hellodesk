@@ -28,3 +28,34 @@ button:focus-visible { outline: 3px solid #78bdaa; outline-offset:3px; }
 .detail-heading { margin-bottom:26px; }.detail-panel { min-height:350px; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:35px; }.detail-panel h2 { margin-top:15px; font-size:18px; }.detail-panel p { max-width:390px; color:var(--muted); line-height:1.6; font-size:13px; margin-top:8px; }.detail-panel button { margin-top:20px; }.call-backdrop { position:fixed; inset:0; background:rgba(24,49,39,.35); display:grid; place-items:center; padding:20px; z-index:10; }.call-panel { width:min(100%,390px); background:white; border-radius:16px; box-shadow:0 18px 60px #20342f33; padding:22px; text-align:center; }.call-top { display:flex; justify-content:space-between; align-items:center; color:#91a99c; font-size:9px; font-weight:800; letter-spacing:1px; }.call-top button { border:0; background:transparent; color:#829a8d; padding:4px; }.call-avatar { width:78px; height:78px; display:grid; place-items:center; border-radius:50%; background:#e3f3ea; color:var(--green); margin:25px auto 17px; }.call-panel h2 { font-size:23px; letter-spacing:-.6px; }.call-panel p { color:var(--muted); font-size:13px; line-height:1.6; margin:10px auto 17px; max-width:300px; }.call-notice { display:inline-flex; align-items:center; gap:7px; padding:8px 11px; background:#f3f6f4; border-radius:20px; font-size:11px; color:#7e9085; }.call-close { display:block; width:100%; background:var(--green); border:0; border-radius:8px; color:white; font-weight:700; padding:12px; margin-top:22px; }.call-languages { font-size:10px; color:#a3b2aa; margin-top:15px; }
 @media(max-width:1000px) { .sidebar { width:196px; }.content { padding:30px 25px; }.topbar { padding:0 25px; }.metrics-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }.lower-grid { grid-template-columns:1fr; }.assistant-panel { max-width:none; } }
 @media(max-width:640px) { .app-shell { display:block; }.sidebar { width:auto; min-height:0; padding:14px 16px 8px; border-right:0; border-bottom:1px solid var(--line); }.brand { padding:0 0 13px; }.workspace,.nav-label,.sidebar-bottom { display:none; }.nav-list { flex-direction:row; overflow-x:auto; gap:4px; padding-bottom:2px; }.nav-item { width:auto; flex-shrink:0; padding:9px; }.nav-item svg { width:15px; }.topbar { height:50px; padding:0 16px; }.content { padding:25px 16px; }.page-heading h1 { font-size:26px; }.page-heading { align-items:flex-start; }.page-heading > .outline-button { padding:10px; }.welcome-content { padding:23px 20px; }.welcome-content h2 { font-size:22px; }.welcome-content p { max-width:250px; }.banner-art { min-width:90px; flex-basis:25%; }.art-circle { width:85px; height:85px; }.art-wave { transform:scale(.65); }.ring-one { width:135px; height:135px; }.ring-two { width:185px; height:185px; }.art-chip,.art-star { display:none; }.metrics-grid { gap:9px; }.metric { padding:13px; }.table-head { grid-template-columns:1fr 1fr 1fr; }.table-head span:nth-child(4),.table-head span:nth-child(5) { display:none; }.footnote { flex-wrap:wrap; }.connection { font-size:10px; } }
+
+/* Live call panel (extends the call dialog above) */
+.call-panel.call-live { width:min(100%,440px); display:flex; flex-direction:column; max-height:min(86vh,720px); }
+.call-live .call-avatar { margin:14px auto 10px; width:64px; height:64px; transition:box-shadow .25s; }
+.call-live .call-avatar.state-listening { box-shadow:0 0 0 6px color-mix(in srgb, var(--green) 18%, transparent); }
+.call-live .call-avatar.state-speaking { animation:call-pulse 1.1s ease-in-out infinite; }
+.call-live .call-avatar.state-thinking { opacity:.75; }
+@keyframes call-pulse { 0%,100% { box-shadow:0 0 0 4px color-mix(in srgb, var(--green) 20%, transparent); } 50% { box-shadow:0 0 0 12px color-mix(in srgb, var(--green) 6%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .call-live .call-avatar.state-speaking { animation:none; } }
+.call-live h2 { font-size:19px; }
+.call-live .call-sub { margin:4px auto 10px; font-size:12px; }
+.call-lang-row { display:flex; gap:8px; justify-content:center; margin:6px 0 4px; }
+.call-lang-row button { border:1px solid var(--line); background:transparent; color:var(--ink); border-radius:20px; padding:7px 14px; font-size:12px; font-weight:600; }
+.call-lang-row button[aria-pressed="true"] { background:var(--green); border-color:var(--green); color:#fff; }
+.call-log { flex:1; min-height:140px; overflow-y:auto; text-align:left; display:flex; flex-direction:column; gap:8px; padding:10px; border:1px solid var(--line); border-radius:12px; margin:4px 0 10px; }
+.call-line { max-width:86%; padding:8px 11px; border-radius:12px; font-size:13px; line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere; }
+.call-line.agent { align-self:flex-start; background:var(--soft); color:var(--ink); }
+.call-line.caller { align-self:flex-end; background:var(--green); color:#fff; }
+.call-empty { color:var(--muted); font-size:12px; margin:auto; }
+.call-controls { display:flex; gap:8px; align-items:center; }
+.call-talk { flex:none; display:inline-flex; align-items:center; gap:6px; border:0; border-radius:20px; padding:10px 14px; background:var(--green); color:#fff; font-weight:700; font-size:13px; touch-action:none; user-select:none; }
+.call-talk.recording { background:#c24d4d; }
+.call-talk:disabled, .call-send:disabled { opacity:.5; }
+.call-text { flex:1; min-width:0; border:1px solid var(--line); background:transparent; color:var(--ink); border-radius:20px; padding:10px 13px; font-size:13px; }
+.call-send { flex:none; border:1px solid var(--line); background:transparent; color:var(--green); border-radius:50%; width:38px; height:38px; display:grid; place-items:center; }
+.call-error { display:flex; gap:8px; align-items:flex-start; text-align:left; margin:0 0 10px; padding:9px 11px; border-radius:10px; background:#fbeaea; color:#8a2c2c; font-size:12px; }
+.theme-dark .call-error { background:#3d2424; color:#f0b7b7; }
+.call-error button { margin-left:auto; border:0; background:transparent; color:inherit; padding:0 2px; }
+.call-footer { display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; font-size:10px; color:var(--muted); margin-top:10px; }
+.call-end { background:transparent; border:1px solid var(--line); color:var(--ink); border-radius:8px; padding:9px; font-weight:600; font-size:12px; margin-top:10px; width:100%; }
+.call-live .call-close { margin-top:12px; }

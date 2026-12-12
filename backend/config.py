@@ -33,7 +33,10 @@ class Settings(BaseSettings):
 
     # Gnani (voice) -- unverified, see TODO_VERIFY.md
     gnani_api_key: str = ""
-    gnani_base_url: str = ""
+    gnani_base_url: str = "https://api.vachana.ai"
+    gnani_stt_model: str = "prisma-v3.0"
+    gnani_tts_model: str = "timbre-v3.0"
+    gnani_voice: str = "Shivani"
     # LLM provider
     llm_provider: str = ""
     llm_api_key: str = ""

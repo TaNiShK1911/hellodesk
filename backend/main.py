@@ -6,10 +6,12 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
+from backend.api import ws_call
 from backend.config import get_settings
 from backend.db.seed import seed_db
 from backend.db.session import get_engine
 from backend.logging_config import setup_logging
+from backend.voice.factory import voice_mode
 
 log = logging.getLogger("hellodesk")
 
@@ -42,12 +44,14 @@ def create_app() -> FastAPI:
                                    "ms": round((time.perf_counter() - started) * 1000)})
         return response
 
+    app.include_router(ws_call.router)
+
     @app.get("/health")
     def health():
         with get_engine().connect() as conn:
             conn.execute(text("SELECT 1"))
         return {"status": "ok", "mock_voice": settings.mock_voice, "mock_llm": settings.mock_llm,
-                "classifier": settings.classifier}
+                "classifier": settings.classifier, "voice_mode": voice_mode()}
 
     return app
 

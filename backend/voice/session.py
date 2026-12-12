@@ -42,6 +42,7 @@ class CallSession:
         self.finished = False
         self.outcome: str | None = None
         self.call_intent: str | None = None
+        self.caller_label: str | None = None
         self.summary: str | None = None
         self.handoff_reason: str | None = None
         self.settings = get_settings()
@@ -75,6 +76,7 @@ class CallSession:
             call.language = self.language
             call.outcome = self.outcome or "dropped"
             call.intent, call.handoff_reason = self.call_intent, self.handoff_reason
+            call.caller_label = self.caller_label
             call.summary = self.summary or ("Call ended at the maximum duration." if reason == "time_limit" else
                                             "Caller hung up before finishing." if not self.outcome else
                                             f"Call finished: {self.outcome}.")
@@ -138,6 +140,7 @@ class CallSession:
         self.language = reply.language
         self.outcome = reply.outcome or self.outcome
         self.summary = reply.summary or self.summary
+        self.caller_label = reply.caller_name or self.caller_label
         self.handoff_reason = reply.handoff_reason or self.handoff_reason
         tts_ms = await self._say(reply.text, reply.language, persist=False)
         self._save_turn("agent", reply.text, reply.language, agent_ms=agent_ms, tts_ms=tts_ms)

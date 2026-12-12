@@ -70,4 +70,4 @@ class LangGraphAgent(Agent):
             confidence=out.get("label_conf") if inputs["entry"] == "turn" else None,
             predicted_handoff=out.get("handoff_flag") if inputs["entry"] == "turn" else None,
             done=out.get("done", False), outcome=out.get("outcome"), handoff_reason=out.get("handoff_reason") if out.get("done") else None,
-            summary=out.get("summary"))
+            summary=out.get("summary"), caller_name=(out.get("slots") or {}).get("name"))

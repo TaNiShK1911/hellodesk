@@ -6,7 +6,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
-from backend.api import ws_call
+from backend.api import rest, ws_call
 from backend.config import get_settings
 from backend.db.seed import seed_db
 from backend.db.session import get_engine
@@ -45,6 +45,7 @@ def create_app() -> FastAPI:
         return response
 
     app.include_router(ws_call.router)
+    app.include_router(rest.router)
 
     @app.get("/health")
     def health():

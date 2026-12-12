@@ -14,6 +14,7 @@ class AgentReply:
     outcome: str | None = None  # booked | answered | handoff
     handoff_reason: str | None = None
     summary: str | None = None
+    caller_name: str | None = None
 
 
 class Agent(ABC):

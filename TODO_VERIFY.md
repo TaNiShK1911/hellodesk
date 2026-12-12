@@ -63,3 +63,11 @@ To switch on: set `GNANI_API_KEY`, `MOCK_VOICE=0`.
 | Twilio WhatsApp/SMS | Implemented from Twilio's public Messages API, **no credentials, never run**. WhatsApp also needs the sandbox join or an approved sender |
 | httpx request logging | Silenced globally (it logged full URLs, and Telegram's token is in the URL). Caught by a test |
 | The caller is told "someone will call you back" but nothing places that call: the owner must act on the alert | By design (no live transfer) |
+
+## Dashboard (Task 5)
+- **Verified in a real browser** (Edge driven by Playwright, `python scripts/e2e/run.py`, mock voice/LLM, throwaway DB): typed booking and handoff calls through the call panel; overview, call history (filters, transcript, owner correction), appointments, handoffs (resolve), knowledge base edit + re-index, insights, settings (save, sidebar name updates) and a 390px-wide layout with no horizontal scroll. Dark mode was styled with the same CSS variables but **not** visually checked.
+- Not browser-tested: a real microphone / Gnani voice in the call panel, the retrain button (Task 6), and polling behaviour over a long session.
+- "Time saved" is an estimate: finished-without-handoff calls x 4 minutes (formula shown in the UI). Not a measurement.
+- Insights shows model-comparison numbers only from `ml/results/latest.json`; with no file it shows an honest empty state. The expected shape is `{generated_at, dataset:{synthetic,test_size,note}, path, models:{<name>:{intent_accuracy, handoff_precision, handoff_recall, avg_latency_ms, cost_per_1k_usd}}}`.
+- The dashboard has no authentication (demo mode, per scope). Anyone who can reach the backend port can read transcripts and phone numbers: do not expose it publicly as is.
+- Calls-per-day buckets use UTC dates; call times are shown in IST.

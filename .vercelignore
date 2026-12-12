@@ -1,0 +1,14 @@
+# The frontend build needs none of this. Never upload secrets or backend/ML code to the frontend host.
+.env
+.env.*
+!.env.example
+backend
+ml
+scripts
+data
+supabase
+node_modules
+.next
+*.md
+render.yaml
+.mcp.json

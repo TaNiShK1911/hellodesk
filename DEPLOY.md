@@ -50,3 +50,16 @@ Set Render's `CORS_ORIGINS` to the Vercel URL (exactly, with `https://`, no trai
 ## Verify
 
 Open the Vercel URL → Dashboard → **Try a call** → type a booking. Then check the call appears under Call history.
+
+## This project's live deployment
+
+| Piece | Where |
+|---|---|
+| Frontend (Vercel) | https://hellodesk-henna.vercel.app |
+| Backend (Render, free plan, Singapore) | https://hellodesk-backend-9meq.onrender.com (`/health`) |
+| Database (Supabase Postgres) | project `axsrrklaomuebmrawfoy`, reached through the Tokyo session pooler |
+
+Notes from the first deployment:
+- The Vercel project was created by uploading the frontend files through the Vercel API; it is **not** connected to GitHub, so pushes to `main` redeploy only the backend (Render auto-deploys from `main`). Connect the repo in the Vercel dashboard (Project → Settings → Git) to get automatic frontend deploys, and keep `NEXT_PUBLIC_BACKEND_URL` set on the project.
+- The Render backend runs with real providers (`MOCK_VOICE=0`, `MOCK_LLM=0`, `MOCK_NOTIFY=0`) and `CLASSIFIER=generic`. A live typed call returned a correct, spoken (Gnani) answer in roughly 3 s of agent time plus about 1 s of voice synthesis.
+- Free Render services sleep when idle: the first request after a quiet period can take a minute.

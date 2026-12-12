@@ -32,3 +32,13 @@ To switch on: set `GNANI_API_KEY`, `MOCK_VOICE=0`.
 
 ## Environment notes
 - `package.json` pins `pnpm@12.3.4`, which fails to self-install on the dev machine. Build was run with pnpm 10.15.1 and `npm_config_manage_package_manager_versions=false`.
+
+## Credentials / integration status (checked 2026-12-13; secrets live only in the gitignored `.env`)
+| Integration | Status |
+|---|---|
+| Gemini (`LLM_PROVIDER=gemini`, `LLM_MODEL=gemini-3.1-flash-lite`) | **Verified**: key valid, `generateContent` returned a correct Hinglish intent in ~1.4 s. `gemini-2.5-flash` returns 404 ("no longer available to new users") for this key, so do not use it |
+| Supabase REST (`SUPABASE_URL` + service key) | **Verified**: `/rest/v1/` returns 200. No tables exist yet |
+| Supabase Postgres from the backend | **Blocked**: needs `DATABASE_URL` with the DB password (not provided). Backend runs on SQLite meanwhile. Apply `supabase/migrations/0001_init.sql` via the Supabase MCP (after `/mcp` authentication) or the SQL editor, then set `DATABASE_URL` |
+| Supabase MCP (`.mcp.json`, project scope) | Added. **Needs interactive OAuth**: run `claude /mcp`, pick `supabase`, Authenticate |
+| Gnani MCP (`.mcp.json`: `uvx gnani-mcp`, stdio, docs.gnani.ai/mcp/introduction.md) | Added without a key. Needs `GNANI_API_KEY` in the environment or `~/.gnani/credentials` (`api_key = ...`) |
+| Gnani API key | **Missing**: `GNANI_API_KEY` is empty, so real STT/TTS is untested. Voice stays in mock mode |

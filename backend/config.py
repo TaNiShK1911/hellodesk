@@ -74,7 +74,14 @@ class Settings(BaseSettings):
     @classmethod
     def _default_db(cls, v):
         # `DATABASE_URL=` (blank, as in .env.example) means "use the local SQLite default".
-        return v or f"sqlite:///{(REPO_ROOT / 'data' / 'hellodesk.db').as_posix()}"
+        v = (v or "").strip()
+        if not v:
+            return f"sqlite:///{(REPO_ROOT / 'data' / 'hellodesk.db').as_posix()}"
+        # Supabase/Heroku-style URLs name no driver; SQLAlchemy would pick psycopg2, which we do not install.
+        for prefix in ("postgres://", "postgresql://"):
+            if v.startswith(prefix):
+                return "postgresql+psycopg://" + v[len(prefix):]
+        return v
 
     @property
     def cors_origin_list(self) -> list[str]:

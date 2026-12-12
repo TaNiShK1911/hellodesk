@@ -1,0 +1,49 @@
+# Render Blueprint for the Hellodesk backend (FastAPI). Frontend: Vercel (see DEPLOY.md).
+# Secrets are declared with `sync: false`: Render asks for them in the dashboard and they are never stored in git.
+services:
+  - type: web
+    name: hellodesk-backend
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -r backend/requirements.txt
+    startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.4
+      - key: APP_ENV
+        value: production
+      # Supabase Postgres, SESSION POOLER connection string (Render is IPv4-only; the direct host is IPv6-only):
+      #   postgresql+psycopg://postgres.<project-ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres
+      - key: DATABASE_URL
+        sync: false
+      # The deployed frontend origin, e.g. https://hellodesk.vercel.app (comma-separate several). Used for CORS and WebSocket origin checks.
+      - key: CORS_ORIGINS
+        sync: false
+      - key: MOCK_VOICE
+        value: "0"
+      - key: MOCK_LLM
+        value: "0"
+      - key: MOCK_NOTIFY
+        value: "0"
+      - key: CLASSIFIER
+        value: generic   # the adapted model needs torch (about 1 GB of RAM): not available on the free plan
+      - key: LLM_PROVIDER
+        value: gemini
+      - key: LLM_MODEL
+        value: gemini-3.1-flash-lite
+      - key: LLM_API_KEY
+        sync: false
+      - key: GNANI_API_KEY
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_KEY
+        sync: false
+      - key: TRUST_PROXY
+        value: "1"   # Render terminates TLS in front of the app and sets X-Forwarded-For

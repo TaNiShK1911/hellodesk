@@ -86,3 +86,17 @@ def test_env_example_lists_every_setting():
     from backend.config import Settings
     for field in Settings.model_fields:
         assert field.upper() in env, f"{field} missing from .env.example"
+
+
+def test_postgres_url_is_normalised_and_schema_compiles_for_postgres(monkeypatch):
+    from sqlalchemy.dialects import postgresql
+    from sqlalchemy.schema import CreateIndex, CreateTable
+    from backend.config import Settings
+
+    for given in ("postgresql://u:p@h:5432/db", "postgres://u:p@h:5432/db", "postgresql+psycopg://u:p@h:5432/db"):
+        assert Settings(database_url=given).database_url == "postgresql+psycopg://u:p@h:5432/db"
+    assert Settings(database_url="").database_url.startswith("sqlite:///")
+    ddl = "; ".join(str(CreateTable(t).compile(dialect=postgresql.dialect())) for t in Base.metadata.sorted_tables)
+    assert "CREATE TABLE appointments" in ddl and ("SERIAL" in ddl or "GENERATED" in ddl)
+    index = next(i for t in Base.metadata.sorted_tables for i in t.indexes if i.name == "uq_appt_business_slot")
+    assert "WHERE status = 'booked'" in str(CreateIndex(index).compile(dialect=postgresql.dialect()))

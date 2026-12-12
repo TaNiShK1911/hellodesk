@@ -25,6 +25,8 @@ def configure_engine(url: str | None = None) -> Engine:
             kwargs["poolclass"] = StaticPool
         else:
             Path(url.split("///", 1)[-1]).parent.mkdir(parents=True, exist_ok=True)
+    else:
+        kwargs["pool_pre_ping"] = True  # poolers drop idle connections; reconnect instead of failing a request
     _engine = create_engine(url, **kwargs)
     if url.startswith("sqlite"):
         @event.listens_for(_engine, "connect")

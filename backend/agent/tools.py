@@ -225,9 +225,16 @@ def cancel(business_id: int, appointment_id: int) -> None:
 
 
 def handoff_to_human(call_id: int, reason: str, summary: str) -> int:
-    """Records the handoff so the dashboard shows it. Owner notification is added in the notify module."""
+    """Records the handoff so the dashboard shows it. The owner alert is sent by backend.notify.handoff."""
     with session_scope() as s:
         row = Handoff(call_id=call_id, reason=reason[:200], summary=summary)
         s.add(row)
         s.flush()
         return row.id
+
+
+def mark_notified(handoff_id: int, channel: str) -> None:
+    with session_scope() as s:
+        row = s.get(Handoff, handoff_id)
+        if row:
+            row.notified_via = channel

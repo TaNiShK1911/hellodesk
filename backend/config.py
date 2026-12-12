@@ -2,6 +2,7 @@
 
 Everything defaults to mock mode so the app runs with zero API keys.
 """
+import logging
 from functools import lru_cache
 from pathlib import Path
 
@@ -9,6 +10,10 @@ from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+
+# httpx logs every request URL at INFO, and Telegram puts the bot token in the URL: never let that reach the logs.
+for _noisy in ("httpx", "httpcore"):
+    logging.getLogger(_noisy).setLevel(logging.WARNING)
 
 
 class Settings(BaseSettings):

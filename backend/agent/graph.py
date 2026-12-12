@@ -19,6 +19,7 @@ from langgraph.graph import END, START, StateGraph
 from backend.agent import phrases, tools
 from backend.agent.classifier import Classifier
 from backend.agent.llm import LLM
+from backend.notify.handoff import HandoffInfo, build_summary, notify_owner
 from backend.rag.retrieve import retrieve
 
 log = logging.getLogger("hellodesk.agent")
@@ -387,10 +388,12 @@ def build_graph(ctx: Ctx):
         reason = state.get("handoff_reason") or "unspecified"
         kind = "handoff_sorry" if reason == "frustration_detected" else "faq_none" if reason == "faq_no_answer" else "handoff"
         slots = state.get("slots", {})
-        who = (slots.get("name") or "unknown caller").split()[0]
-        summary = f"{who} wanted to {state.get('intent') or 'get help'}; handed off because: {reason}."
-        try:
-            await run_tool(tools.handoff_to_human, state["call_id"], reason, summary)
+        summary = build_summary(HandoffInfo(reason, slots.get("name"), slots.get("phone"), state.get("intent"),
+                                            slots.get("service")))
+        try:  # always record it for the dashboard first, then alert the owner (which never raises)
+            handoff_id = await run_tool(tools.handoff_to_human, state["call_id"], reason, summary)
+            channel = await notify_owner(summary, handoff_id)
+            await run_tool(tools.mark_notified, handoff_id, channel)
         except ToolFailure:
             log.error("could not record handoff", extra={"call_id": state["call_id"]})
         reply = say(state, kind) if kind != "faq_none" else say(state, "faq_none")

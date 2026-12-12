@@ -53,3 +53,13 @@ To switch on: set `GNANI_API_KEY`, `MOCK_VOICE=0`.
 - `CLASSIFIER=adapted` falls back to generic until `ml/predict.py` exists (Task 6).
 - Handoff owner notification (Task 4) is not wired yet: handoffs are written to the DB only.
 - Language handling for typed text is heuristic (Devanagari or 2+ romanised Hindi words = Hindi) and sticky for short replies. Spoken language comes from Gnani STT.
+
+## Handoff notifications (Task 4)
+| Item | Status |
+|---|---|
+| DB record + 3-line summary (who / wanted / why) | Done and tested. Written before any alert is attempted |
+| Log fallback | Done and tested |
+| Telegram (`@hellodesk_Bot`) | Bot token verified live (`getMe`). **Not yet sent to**: needs `TELEGRAM_CHAT_ID`, which appears once the owner sends `/start` to the bot. Request shape unit-tested only |
+| Twilio WhatsApp/SMS | Implemented from Twilio's public Messages API, **no credentials, never run**. WhatsApp also needs the sandbox join or an approved sender |
+| httpx request logging | Silenced globally (it logged full URLs, and Telegram's token is in the URL). Caught by a test |
+| The caller is told "someone will call you back" but nothing places that call: the owner must act on the alert | By design (no live transfer) |

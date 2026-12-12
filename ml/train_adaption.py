@@ -6,6 +6,7 @@ Uses the official `adaption` SDK (docs.adaptionlabs.ai). Steps, each safe to re-
   python ml/train_adaption.py --run           actually run the adaptation (spends the estimated credits), wait, download,
                                               then check every rewritten row against the original label
   python ml/train_adaption.py --dataset-id X  reuse an already-uploaded dataset instead of uploading again
+  python ml/train_adaption.py --resume --dataset-id X   a run was already started: only wait for it and download (spends nothing more)
 
 What Adaption does here: `datasets.adapt` improves the prompt/completion pairs already in the dataset without changing
 the row count. We then train our own small model (ml/train_lora.py) on the optimized data and on the original data,
@@ -86,6 +87,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", action="store_true", help="really run the adaptation (spends credits)")
     ap.add_argument("--dataset-id", help="reuse an uploaded dataset")
+    ap.add_argument("--resume", action="store_true", help="do NOT start a run; wait for the one already running and download it")
     ap.add_argument("--timeout", type=int, default=1800)
     args = ap.parse_args()
 
@@ -117,12 +119,15 @@ def main() -> None:
              "raw": json.loads(estimate.model_dump_json()) if hasattr(estimate, "model_dump_json") else str(estimate)}
     (RESULTS / "adaption_estimate.json").write_text(json.dumps(quote, indent=1, ensure_ascii=False), encoding="utf-8")
     print("estimated credits:", quote["estimated_credits_consumed"])
-    if not args.run:
+    if not (args.run or args.resume):
         print("Estimate only. Nothing was spent. Re-run with --run --dataset-id", dataset_id, "to run the adaptation.")
         return
 
-    run = client.datasets.adapt(dataset_id, column_mapping=column_mapping)
-    print("adaptation run started:", getattr(run, "run_id", run))
+    if args.resume:
+        print("resuming: not starting a new run (no additional credits)")
+    else:
+        run = client.datasets.adapt(dataset_id, column_mapping=column_mapping)
+        print("adaptation run started:", getattr(run, "run_id", run))
     final = client.datasets.wait_for_completion(dataset_id, timeout=args.timeout)
     print("finished:", getattr(final, "status", final))
     out = DATA / "adaption_download.jsonl"

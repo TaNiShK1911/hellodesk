@@ -1,6 +1,7 @@
 from backend.agent.base import Agent
-from backend.agent.placeholder import PlaceholderAgent
+from backend.agent.runner import LangGraphAgent
+from backend.config import get_settings
 
 
-def get_agent(call_id: int | None = None) -> Agent:
-    return PlaceholderAgent()
+def get_agent() -> Agent:
+    return LangGraphAgent(get_settings().demo_business_id)

@@ -36,8 +36,8 @@ SEED_APPOINTMENTS = [
 INFO_PATH = REPO_ROOT / "backend" / "rag" / "business_info.md"
 
 
-def _working_day(offset: int, open_days: set[int]) -> date:
-    day, remaining = date.today(), offset
+def _working_day(offset: int, open_days: set[int], today: date) -> date:
+    day, remaining = today, offset
     while remaining > 0:
         day += timedelta(days=1)
         if day.weekday() in open_days:
@@ -45,8 +45,9 @@ def _working_day(offset: int, open_days: set[int]) -> date:
     return day
 
 
-def seed(session: Session) -> int:
+def seed(session: Session, today: date | None = None) -> int:
     """Idempotent: creates the demo business if missing and returns its id."""
+    today = today or date.today()
     business_id = get_settings().demo_business_id
     business = session.get(Business, business_id)
     if business:
@@ -64,7 +65,7 @@ def seed(session: Session) -> int:
     open_days = {int(d) for d in business.open_days.split(",")}
     for offset, hhmm, service_name, customer, phone in SEED_APPOINTMENTS:
         hour, minute = map(int, hhmm.split(":"))
-        starts = datetime.combine(_working_day(offset, open_days), time(hour, minute))
+        starts = datetime.combine(_working_day(offset, open_days, today), time(hour, minute))
         session.add(Appointment(business_id=business.id, service_id=services[service_name].id, customer_name=customer,
                                 customer_phone=phone, starts_at=starts, is_seed=True))
     doc = KnowledgeDoc(business_id=business.id, slug="business-info", title="Smile Dental: clinic information",
@@ -75,10 +76,10 @@ def seed(session: Session) -> int:
     return business.id
 
 
-def seed_db() -> int:
+def seed_db(today: date | None = None) -> int:
     init_db()
     with session_scope() as session:
-        return seed(session)
+        return seed(session, today)
 
 
 def reset_db() -> int:

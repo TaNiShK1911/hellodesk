@@ -41,6 +41,9 @@ class CallSession:
         self.started = time.monotonic()
         self.finished = False
         self.outcome: str | None = None
+        self.call_intent: str | None = None
+        self.summary: str | None = None
+        self.handoff_reason: str | None = None
         self.settings = get_settings()
 
     # ---- lifecycle ----
@@ -52,6 +55,7 @@ class CallSession:
             s.add(call)
             s.flush()
             self.call_id = call.id
+        self.agent.attach(self.call_id, self._filler)
         await self.send({"type": "ready", "call_id": self.call_id, "language": self.language,
                          "voice_mode": "mock" if self.tts.name.startswith("mock") else "gnani",
                          "max_seconds": self.settings.max_call_seconds})
@@ -70,8 +74,10 @@ class CallSession:
             call.ended_at = datetime.utcnow()
             call.language = self.language
             call.outcome = self.outcome or "dropped"
-            if reason == "time_limit" and not self.outcome:
-                call.summary = "Call ended at the maximum duration."
+            call.intent, call.handoff_reason = self.call_intent, self.handoff_reason
+            call.summary = self.summary or ("Call ended at the maximum duration." if reason == "time_limit" else
+                                            "Caller hung up before finishing." if not self.outcome else
+                                            f"Call finished: {self.outcome}.")
         try:
             await self.send({"type": "ended", "outcome": self.outcome or "dropped", "reason": reason})
         except Exception:  # socket may already be gone
@@ -85,7 +91,7 @@ class CallSession:
         if len(text) > self.settings.max_message_chars:
             await self.send({"type": "error", "message": "That message is too long."})
             return
-        lang = detect_language(text) if self.requested_language == "auto" else self.requested_language
+        lang = detect_language(text, self.language) if self.requested_language == "auto" else self.requested_language
         await self._turn(text, lang, stt_ms=None)
 
     async def handle_audio(self, audio: bytes, mime: str) -> None:
@@ -115,25 +121,26 @@ class CallSession:
             await self.end("time_limit")
             return
         self.language = language
-        self._save_turn("caller", text, language, stt_ms=stt_ms)
+        caller_turn_id = self._save_turn("caller", text, language, stt_ms=stt_ms)
         await self.send({"type": "transcript", "role": "caller", "text": text, "language": language})
         await self.send({"type": "state", "state": "thinking"})
         started = time.perf_counter()
         reply = await self.agent.respond(text, language)
         agent_ms = _ms(started)
+        self._record_prediction(caller_turn_id, reply)
         await self._reply(reply, agent_ms=agent_ms, stt_ms=stt_ms)
         if reply.done:
-            self.outcome = reply.outcome or "answered"
-            self._finalize_from(reply)
             await self.end("agent_done")
         else:
             await self.send({"type": "state", "state": "listening"})
 
     async def _reply(self, reply: AgentReply, agent_ms: int | None = None, stt_ms: int | None = None) -> None:
         self.language = reply.language
+        self.outcome = reply.outcome or self.outcome
+        self.summary = reply.summary or self.summary
+        self.handoff_reason = reply.handoff_reason or self.handoff_reason
         tts_ms = await self._say(reply.text, reply.language, persist=False)
-        self._save_turn("agent", reply.text, reply.language, intent=reply.intent, confidence=reply.confidence,
-                        handoff=reply.predicted_handoff, agent_ms=agent_ms, tts_ms=tts_ms)
+        self._save_turn("agent", reply.text, reply.language, agent_ms=agent_ms, tts_ms=tts_ms)
         if agent_ms is not None:
             await self.send({"type": "latency", "stt_ms": stt_ms, "agent_ms": agent_ms, "tts_ms": tts_ms})
 
@@ -154,15 +161,24 @@ class CallSession:
             self._save_turn("agent", text, language, tts_ms=tts_ms)
         return tts_ms
 
-    def _save_turn(self, role: str, text: str, language: str, *, intent=None, confidence=None, handoff=None,
-                   stt_ms=None, agent_ms=None, tts_ms=None) -> None:
+    def _save_turn(self, role: str, text: str, language: str, *, stt_ms=None, agent_ms=None, tts_ms=None) -> int:
         with session_scope() as s:
-            s.add(CallTurn(call_id=self.call_id, idx=self.idx, role=role, text=text, language=language,
-                           predicted_intent=intent, confidence=confidence, predicted_handoff=handoff,
-                           stt_ms=stt_ms, agent_ms=agent_ms, tts_ms=tts_ms))
+            turn = CallTurn(call_id=self.call_id, idx=self.idx, role=role, text=text, language=language,
+                            stt_ms=stt_ms, agent_ms=agent_ms, tts_ms=tts_ms)
+            s.add(turn)
+            s.flush()
+            turn_id = turn.id
         self.idx += 1
+        return turn_id
 
-    def _finalize_from(self, reply: AgentReply) -> None:
+    def _record_prediction(self, caller_turn_id: int, reply: AgentReply) -> None:
+        """The classifier's verdict belongs to the caller's turn: that is what an owner corrects."""
+        if reply.intent and not self.call_intent and reply.intent != "other":
+            self.call_intent = reply.intent
         with session_scope() as s:
-            call = s.get(Call, self.call_id)
-            call.intent, call.handoff_reason, call.summary = reply.intent, reply.handoff_reason, reply.summary
+            turn = s.get(CallTurn, caller_turn_id)
+            turn.predicted_intent, turn.confidence, turn.predicted_handoff = reply.intent, reply.confidence, reply.predicted_handoff
+
+    async def _filler(self, text: str) -> None:
+        """Spoken before a slow tool call so the line is never silent."""
+        await self._say(text, self.language)

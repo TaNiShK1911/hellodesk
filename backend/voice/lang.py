@@ -6,14 +6,19 @@ _HINGLISH = {"mujhe", "kal", "aaj", "appointment", "chahiye", "karna", "kar", "h
              "ji", "mera", "meri", "aap", "kab", "kitna", "kitne", "baje", "bukhar", "dard", "batao", "bataiye", "cancel"}
 
 
-def detect_language(text: str) -> str:
-    """Cheap script/keyword detection for typed text. Spoken language comes from the STT provider."""
+def detect_language(text: str, current: str = "en") -> str:
+    """Cheap script/keyword detection for typed text. Spoken language comes from the STT provider.
+
+    Sticky: short answers with no evidence either way (a name, a number, "ok") keep `current`, so a Hindi call
+    does not flip to English because the caller said their name in Latin letters."""
     letters = [c for c in text if c.isalpha()]
     if letters and len(_DEVANAGARI.findall(text)) / len(letters) > 0.3:
         return "hi"
     words = re.findall(r"[a-z]+", text.lower())
     hits = sum(1 for w in words if w in _HINGLISH - {"appointment", "cancel"})
-    return "hi" if hits >= 2 else "en"
+    if hits >= 2:
+        return "hi"
+    return "en" if len(words) >= 3 and hits == 0 else current
 
 
 def to_gnani_code(language: str) -> str:

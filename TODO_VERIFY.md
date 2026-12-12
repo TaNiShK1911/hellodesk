@@ -10,7 +10,7 @@ Implemented in `backend/voice/gnani.py` using only what the docs state. Request 
 |---|---|
 | Base URL `https://api.vachana.ai`, header `X-API-Key-ID` | Stated in docs |
 | STT `POST /stt/v3` multipart (`audio_file`, `language_code`, `model`, `format`), response `transcript` + `detected_language_code` | Stated in docs/marketing example. `model=prisma-v3.0` and `format=codemix` come from the docs' own Hindi/English example |
-| STT accepted audio container / sample rate for REST | **Not stated.** We send 16 kHz mono 16-bit WAV from the browser. Confirm it is accepted |
+| STT accepted audio container / sample rate for REST | Not stated in docs, but WAV at 24 kHz worked live. The browser sends 16 kHz mono 16-bit WAV: not yet tested with a real mic |
 | STT streaming `WS /stt/v3/stream` | Exists, **message format not read** (`docs.gnani.ai/api/STT/stt-websocket.md`). Not used. Push-to-talk + REST (clips up to 30 s) instead, so latency is per-utterance, not streaming |
 | `language_code` values: `hi-IN`, `en-IN`, `indic-auto`, lists like `hi-IN,en-IN` | Stated. We use `indic-auto` for "Auto" |
 | TTS `POST /api/v1/tts/inference`, JSON in, binary audio out | Stated |
@@ -41,4 +41,15 @@ To switch on: set `GNANI_API_KEY`, `MOCK_VOICE=0`.
 | Supabase Postgres from the backend | **Blocked**: needs `DATABASE_URL` with the DB password (not provided). Backend runs on SQLite meanwhile. Apply `supabase/migrations/0001_init.sql` via the Supabase MCP (after `/mcp` authentication) or the SQL editor, then set `DATABASE_URL` |
 | Supabase MCP (`.mcp.json`, project scope) | Added. **Needs interactive OAuth**: run `claude /mcp`, pick `supabase`, Authenticate |
 | Gnani MCP (`.mcp.json`: `uvx gnani-mcp`, stdio, docs.gnani.ai/mcp/introduction.md) | Added without a key. Needs `GNANI_API_KEY` in the environment or `~/.gnani/credentials` (`api_key = ...`) |
-| Gnani API key | **Missing**: `GNANI_API_KEY` is empty, so real STT/TTS is untested. Voice stays in mock mode |
+| Gnani API key + adapters | **Verified live (2026-12-13)**: TTS (`timbre-v3.0`, `Shivani`, 24 kHz WAV) spoke Hindi and English (1.4-3.8 s); STT (`prisma-v3.0`, `codemix`) transcribed that audio back exactly in both languages with `hi-IN`/`en-IN` and with `indic-auto` (1.2-2.5 s). REST accepts WAV. Still untested: 16 kHz browser WAV with a real microphone, noisy/telephony audio, Hinglish accuracy, rate limits. Real STT writes numbers as words in Hindi ("ग्यारह बजे") and digits in English ("11:00"); the NLU handles both |
+
+## Agent (Task 3) notes
+- Dialog logic (slot filling, availability, booking) is deterministic code in `backend/agent/graph.py`. The LLM only (1) understands the utterance and (2) phrases grounded FAQ answers. All other replies are vetted templates, so dates, times, services and prices cannot be garbled. Trade-off: replies are less conversational than a free-form LLM.
+- **Verified live with Gemini (`gemini-3.1-flash-lite`)**: Hinglish booking, English FAQ (price, address from the knowledge base), medical-advice handoff, Devanagari cancellation. Per-turn latency measured 1.6-3.4 s (one Gemini call per turn; a FAQ turn adds a second call plus the spoken filler). That is slow for a phone call; not optimised.
+- Mock-mode Hindi FAQ answers are static templates (hours, address, parking, policy), so editing the knowledge base only changes English mock answers and all Gemini answers.
+- A filler phrase ("One moment please") is only spoken before the LLM-backed FAQ step. Booking/cancel tool calls are fast local queries and do not get one.
+- Name matching for cancel/reschedule: phone number must match; names are compared only when both are Latin script (a Devanagari name cannot be matched to a Latin one, so the phone decides). Lookup is name + phone as specified, nothing stronger: anyone who knows both can cancel. Acceptable for a demo; not for production.
+- Overlap protection for 60-minute services is enforced in the tools inside one transaction; the DB unique index only guards identical start times. On Postgres add an exclusion constraint (`btree_gist`) before real use.
+- `CLASSIFIER=adapted` falls back to generic until `ml/predict.py` exists (Task 6).
+- Handoff owner notification (Task 4) is not wired yet: handoffs are written to the DB only.
+- Language handling for typed text is heuristic (Devanagari or 2+ romanised Hindi words = Hindi) and sticky for short replies. Spoken language comes from Gnani STT.

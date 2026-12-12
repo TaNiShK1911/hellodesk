@@ -17,6 +17,9 @@ class AgentReply:
 
 
 class Agent(ABC):
+    def attach(self, call_id: int, on_filler=None) -> None:
+        """Called once the call row exists. on_filler(text) speaks a stalling phrase before slow work."""
+
     @abstractmethod
     async def greet(self, language: str) -> AgentReply: ...
 

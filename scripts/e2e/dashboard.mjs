@@ -17,7 +17,7 @@ await page.goto("http://localhost:3000/dashboard")
 await step("empty overview shows zeros, not placeholders", async () => {
   await page.getByText("Total calls").waitFor()
   await page.getByText("No calls to show yet").waitFor()
-  await page.waitForFunction(() => document.querySelector(".metric-number")?.textContent !== "—")
+  for (let i = 0; i < 40; i++) { if ((await page.locator(".metric-number").first().innerText()) !== "—") break; await page.waitForTimeout(250) }
   const text = await page.locator(".metrics-grid").innerText()
   if (!/Total calls\s+0/.test(text)) throw new Error("expected 0 calls: " + text)
   if (await page.getByText("Not connected").count()) throw new Error("still shows 'Not connected'")
@@ -50,9 +50,14 @@ await step("hand off a second call", async () => {
   await page.getByRole("button", { name: "Close call panel" }).click()
 })
 await step("overview reflects both calls without a reload", async () => {
-  await page.waitForFunction(() => /Total calls\s+2/.test(document.querySelector(".metrics-grid")?.textContent?.replace(/\s+/g, " ").replace("Total calls", "Total calls ") ?? ""), null, { timeout: 8000 }).catch(async () => {
-    const t = await page.locator(".metrics-grid").innerText(); throw new Error("metrics: " + t.replace(/\n/g, " "))
-  })
+  // Poll with locators: the production CSP forbids eval, so no page.waitForFunction here.
+  let text = ""
+  for (let i = 0; i < 20; i++) {
+    text = (await page.locator(".metrics-grid").innerText()).replace(/\s+/g, " ")
+    if (/Total calls 2/.test(text)) break
+    await page.waitForTimeout(500)
+  }
+  if (!/Total calls 2/.test(text)) throw new Error("metrics: " + text)
   await page.getByText("Neha Sharma").first().waitFor()
   await shot("overview")
 })

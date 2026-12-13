@@ -49,24 +49,37 @@ def test_written_dataset_split_and_no_test_leakage():
     assert any(r["noisy"] for r in train) and any(r["awaiting_answer"] for r in train)
 
 
-def test_adaption_output_is_validated_against_original_labels():
+def test_adaption_output_is_validated_and_only_row_selection_is_used():
     original = [{"text": "I want to cancel", "intent": "cancel", "should_handoff": False},
                 {"text": "hello", "intent": "other", "should_handoff": False},
                 {"text": "talk to a human", "intent": "handoff", "should_handoff": True},
-                {"text": "price?", "intent": "faq", "should_handoff": False}]
-    ok = label_json(original[0])
+                {"text": "price?", "intent": "faq", "should_handoff": False},
+                {"text": "price?", "intent": "faq", "should_handoff": False}]  # exact duplicate of row 3
+    lab = label_json
     adapted = [
-        {"row_id": "train-0", "prompt": "I would like to cancel my visit.", "completion": f"Sure: {ok}"},  # kept, prompt rewritten
-        {"row_id": "train-1", "prompt": "hello", "completion": '{"intent": "book", "should_handoff": false}'},  # label changed
-        {"row_id": "train-2", "prompt": "talk to a human", "completion": "I cannot decide."},  # unparseable
-        {"row_id": "train-9", "prompt": "x", "completion": ok},  # unknown row
-        {"row_id": "train-3", "prompt": "price?", "completion": label_json(original[3])},  # kept unchanged
+        # chatty rewritten completion (what Adaption really returned): label column intact -> kept, original text used
+        {"row_id": "train-0", "prompt": None, "completion": "It sounds like you want to cancel. As an AI I cannot...", "label": lab(original[0])},
+        # label column no longer matches the original -> dropped
+        {"row_id": "train-1", "prompt": None, "completion": "Hello!", "label": '{"intent": "book", "should_handoff": false}'},
+        # a rewritten completion that does carry the label, and a rewritten prompt -> counted, prompt used
+        {"row_id": "train-2", "prompt": "Could I speak to a person?", "completion": 'Label: ' + lab(original[2]), "label": lab(original[2])},
+        {"row_id": "train-99", "prompt": None, "completion": "x", "label": lab(original[0])},  # not one of ours
+        {"row_id": "train-3", "prompt": "None", "completion": "Our prices...", "label": lab(original[3])},  # the literal string "None" is not a prompt
     ]
     kept, stats = check_adapted(adapted, original)
-    assert [k["intent"] for k in kept] == ["cancel", "faq"] and kept[0]["text"] == "I would like to cancel my visit."
-    assert kept[0]["source"] == "adaption"
-    assert stats == {"rows": 5, "kept": 2, "label_unparseable": 1, "label_changed": 1, "unknown_row": 1, "prompt_changed": 1}
+    assert [k["intent"] for k in kept] == ["cancel", "handoff", "faq"]
+    assert kept[0]["text"] == "I want to cancel" and kept[1]["text"] == "Could I speak to a person?" and kept[2]["text"] == "price?"
+    assert all(k["source"] == "adaption" for k in kept)
+    assert stats == {"rows_returned": 5, "rows_original": 5, "kept": 3, "unknown_row": 1, "label_changed": 1, "completion_carries_label": 1,
+                     "completion_not_a_label": 2, "prompt_rewritten": 1, "unique_pairs_original": 4, "unique_pairs_kept": 4}
     assert parse_label("nothing here") is None and parse_label('{"intent": "faq"}') is None
+
+
+def test_real_adaption_run_report_is_truthful():
+    """The committed report must say that the rewritten completions were not used (it was measured, not assumed)."""
+    report = json.loads((ev.RESULTS / "adaption_run.json").read_text(encoding="utf-8"))
+    assert report["checks"]["completion_carries_label"] == 0 and "NOT used" in report["note"]
+    assert report["checks"]["kept"] <= report["checks"]["rows_original"]
 
 
 def test_label_mapping_matches_the_dialog_graph():

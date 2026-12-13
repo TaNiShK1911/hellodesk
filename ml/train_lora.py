@@ -1,7 +1,8 @@
 """Train the small adapted model (LoRA on MuRIL + intent/handoff heads) on SYNTHETIC call utterances.
 
     python ml/train_lora.py --data original                 train on ml/data/train.jsonl -> ml/models/adapted (the model served by CLASSIFIER=adapted)
-    python ml/train_lora.py --data adaption                 train on the Adaption-optimized rows (ml/data/adapted_train.jsonl)
+    python ml/train_lora.py --data adaption --out ml/models/adaption   train on the rows Adaption kept (ml/data/adapted_train.jsonl)
+    python ml/train_lora.py --data dedupe --out ml/models/dedupe       control: same data with exact duplicates removed
     python ml/train_lora.py --data original --extra ml/data/corrections.jsonl --out ml/models/adapted   (used by retrain.py)
 
 The training path is recorded in <out>/config.json ("source") and flows into ml/results/*.json, so the dashboard and
@@ -113,7 +114,7 @@ def request_focus(rows: list[dict], keep_answers: float, seed: int) -> list[dict
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--data", choices=["original", "adaption"], default="original")
+    ap.add_argument("--data", choices=["original", "adaption", "dedupe"], default="original")
     ap.add_argument("--extra", type=Path, help="extra training rows (jsonl), e.g. owner corrections")
     ap.add_argument("--out", type=Path, default=MODELS_DIR / "adapted")
     ap.add_argument("--epochs", type=int, default=25)
@@ -123,8 +124,17 @@ def main() -> None:
     ap.add_argument("--keep-answers", type=float, default=0.2, help="share of slot-answer turns kept in training")
     ap.add_argument("--seed", type=int, default=7)
     args = ap.parse_args()
-    train_rows = read_jsonl(DATA / ("train.jsonl" if args.data == "original" else "adapted_train.jsonl"))
-    source = "synthetic data" if args.data == "original" else "synthetic data optimized by Adaption"
+    train_rows = read_jsonl(DATA / ("adapted_train.jsonl" if args.data == "adaption" else "train.jsonl"))
+    source = {"original": "synthetic data", "adaption": "synthetic data curated by Adaption (row selection only)",
+              "dedupe": "synthetic data, exact duplicates removed"}[args.data]
+    if args.data == "dedupe":  # control: is Adaption's selection better than just removing identical rows?
+        seen, unique = set(), []
+        for r in train_rows:
+            key = (r["text"], r["intent"], bool(r["should_handoff"]))
+            if key not in seen:
+                seen.add(key)
+                unique.append(r)
+        train_rows = unique
     if args.extra and args.extra.exists():
         extra = read_jsonl(args.extra)
         train_rows += extra * args.repeat_extra

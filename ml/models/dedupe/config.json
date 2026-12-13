@@ -1,0 +1,25 @@
+{
+ "base_model": "google/muril-base-cased",
+ "method": "LoRA (r=16) + intent/handoff heads",
+ "source": "synthetic data, exact duplicates removed",
+ "train_rows": 383,
+ "val_metrics": {
+  "intent_accuracy": 0.9887640449438202,
+  "handoff_accuracy": 1.0
+ },
+ "best_epoch": 14,
+ "epochs": 25,
+ "seed": 7,
+ "trained_at": "2026-12-13T05:01:27",
+ "train_seconds": 98,
+ "device": "cuda",
+ "synthetic_data": true,
+ "intents": [
+  "book",
+  "reschedule",
+  "cancel",
+  "faq",
+  "handoff",
+  "other"
+ ]
+}

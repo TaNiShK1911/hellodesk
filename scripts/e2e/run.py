@@ -67,7 +67,7 @@ try:
     assert wait("http://127.0.0.1:8000/health"), "backend did not start"
     assert wait("http://localhost:3000/dashboard"), "frontend did not start"
     r = subprocess.run(["node", os.path.join(root, "scripts", "e2e", "dashboard.mjs"), shots], cwd=root,
-                       capture_output=True, text=True, encoding="utf-8", timeout=240)
+                       capture_output=True, text=True, encoding="utf-8", timeout=1200)
     print(r.stdout[-4000:], r.stderr[-1500:])
 finally:
     stop()

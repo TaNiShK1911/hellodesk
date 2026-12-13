@@ -44,8 +44,9 @@ def block() -> str:
     ad = read("adaption_run.json")
     if ad:
         c = ad["checks"]
-        lines += ["", f"Adaption dataset optimization: {c['rows']} rows returned, {c['kept']} kept after checking each against its original label "
-                  f"({c['label_changed']} labels changed, {c['label_unparseable']} unparseable)."]
+        lines += ["", f"Adaption dataset optimization: {c['rows_returned']} of {c['rows_original']} rows returned "
+                  f"({c['unique_pairs_kept']} of {c['unique_pairs_original']} unique utterance/label pairs kept); "
+                  f"{c['completion_carries_label']} of {c['rows_returned']} rewritten completions carried a usable label, so only the row selection was used."]
     rt = read("retrain_latest.json")
     if rt:
         lines += ["", f"Last continuous-learning run: {rt['corrections_used']} correction(s), fixed {rt['fixed']}, broke {rt['broken']}, test intent accuracy "

@@ -61,26 +61,66 @@ def parse_label(text: str) -> dict | None:
 
 
 def check_adapted(adapted_rows: list[dict], original: list[dict]) -> tuple[list[dict], dict]:
-    """Keep only rows whose label still parses and still equals the original label. Everything else is reported."""
+    """Validate what Adaption returned and build the training rows from it.
+
+    Observed (see TODO_VERIFY.md): Adaption treats the data as an instruction dataset. It returns `enhanced_completion`
+    (free-text assistant replies) and `enhanced_prompt` (empty here), keeps our `label` column untouched and may return
+    fewer rows. A rewritten completion is only usable if it still carries our label JSON; otherwise we train on OUR
+    utterance and OUR label for the rows Adaption kept (its row selection is the only thing used), and say so.
+    Rows whose label column no longer matches the original are dropped.
+    """
     by_id = {f"train-{i}": r for i, r in enumerate(original)}
-    kept, stats = [], {"rows": len(adapted_rows), "kept": 0, "label_unparseable": 0, "label_changed": 0, "unknown_row": 0, "prompt_changed": 0}
+    kept, stats = [], {"rows_returned": len(adapted_rows), "rows_original": len(original), "kept": 0, "unknown_row": 0, "label_changed": 0,
+                       "completion_carries_label": 0, "completion_not_a_label": 0, "prompt_rewritten": 0}
     for row in adapted_rows:
         src = by_id.get(str(row.get("row_id")))
         if src is None:
             stats["unknown_row"] += 1
             continue
-        parsed = parse_label(str(row.get("completion", "")))
-        if parsed is None:
-            stats["label_unparseable"] += 1
-            continue
-        if parsed.get("intent") != src["intent"] or bool(parsed.get("should_handoff")) != bool(src["should_handoff"]):
+        given = parse_label(str(row.get("label", ""))) or {}
+        if given.get("intent") != src["intent"] or bool(given.get("should_handoff")) != bool(src["should_handoff"]):
             stats["label_changed"] += 1
             continue
-        text = str(row.get("prompt", src["text"]))
-        stats["prompt_changed"] += text.strip() != src["text"].strip()
-        kept.append({**src, "text": text.strip() or src["text"], "source": "adaption"})
+        from_completion = parse_label(str(row.get("completion", "")))
+        if from_completion and from_completion.get("intent") == src["intent"] and bool(from_completion.get("should_handoff")) == bool(src["should_handoff"]):
+            stats["completion_carries_label"] += 1
+        else:
+            stats["completion_not_a_label"] += 1
+        text = str(row.get("prompt") or "").strip()
+        if text and text.lower() not in ("none", "null") and text != src["text"].strip():
+            stats["prompt_rewritten"] += 1
+        else:
+            text = src["text"]
+        kept.append({**src, "text": text, "source": "adaption"})
         stats["kept"] += 1
+    pairs = {(r["text"], r["intent"], bool(r["should_handoff"])) for r in original}
+    stats["unique_pairs_original"] = len(pairs)
+    stats["unique_pairs_kept"] = len({(by_id[str(r["row_id"])]["text"], by_id[str(r["row_id"])]["intent"], bool(by_id[str(r["row_id"])]["should_handoff"]))
+                                      for r in adapted_rows if str(r.get("row_id")) in by_id})
     return kept, stats
+
+
+def process_download(original: list[dict], dataset_id: str, credits) -> dict:
+    """Turn ml/data/adaption_download.jsonl into ml/data/adapted_train.jsonl + ml/results/adaption_run.json (no API calls)."""
+    raw = [json.loads(line) for line in (DATA / "adaption_download.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+    if not raw:
+        sys.exit("The Adaption download is empty.")
+    sample = raw[0]
+    # The export names the rewritten fields enhanced_prompt / enhanced_completion; our original columns come back as utterance / label.
+    ik = next((k for k in sample if "row_id" in k), None)
+    pk = "enhanced_prompt" if "enhanced_prompt" in sample else next((k for k in ("prompt", "instruction") if k in sample), None)
+    ck = "enhanced_completion" if "enhanced_completion" in sample else next((k for k in ("completion", "response", "output") if k in sample), None)
+    if not (ik and ck and "label" in sample):
+        sys.exit(f"Unexpected Adaption export columns {sorted(sample)}; inspect {DATA / 'adaption_download.jsonl'}.")
+    adapted = [{"row_id": r[ik], "prompt": r.get(pk) if pk else None, "completion": r[ck], "label": r["label"]} for r in raw]
+    kept, stats = check_adapted(adapted, original)
+    lines = [json.dumps(r, ensure_ascii=False) for r in kept]
+    (DATA / "adapted_train.jsonl").write_text(chr(10).join(lines) + chr(10), encoding="utf-8")
+    report = {"dataset_id": dataset_id, "credits_estimate": credits, "export_columns": sorted(sample), "checks": stats,
+              "note": ("Adaption's rewritten completions are free-text assistant replies, not our label format, so they were NOT used. "
+                       "Training uses our own utterance and label for the rows Adaption kept (its row selection only).")}
+    (RESULTS / "adaption_run.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
+    return report
 
 
 def main() -> None:
@@ -89,8 +129,14 @@ def main() -> None:
     ap.add_argument("--dataset-id", help="reuse an uploaded dataset")
     ap.add_argument("--resume", action="store_true", help="do NOT start a run; wait for the one already running and download it")
     ap.add_argument("--timeout", type=int, default=1800)
+    ap.add_argument("--process-only", action="store_true", help="no API calls: re-process the already downloaded ml/data/adaption_download.jsonl")
     args = ap.parse_args()
 
+    if args.process_only:
+        original = [json.loads(line) for line in (DATA / "train.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+        est = json.loads((RESULTS / "adaption_estimate.json").read_text(encoding="utf-8"))
+        print(json.dumps(process_download(original, est["dataset_id"], est["estimated_credits_consumed"]), indent=1))
+        return
     key = get_settings().adaption_api_key
     if not key:
         sys.exit("ADAPTION_API_KEY is not set (put it in .env).")
@@ -137,22 +183,7 @@ def main() -> None:
     print("finished:", getattr(final, "status", final))
     out = DATA / "adaption_download.jsonl"
     client.datasets.download(dataset_id, file_format="jsonl").write_to_file(out)
-    raw = [json.loads(line) for line in out.read_text(encoding="utf-8").splitlines() if line.strip()]
-    print("downloaded rows:", len(raw), "| columns:", sorted(raw[0].keys()) if raw else [])
-    # The export column names are not documented in the pages we read: map the likely ones, fail loudly otherwise.
-    sample = raw[0]
-    pk = next((k for k in ("prompt", "utterance", "instruction") if k in sample), None)
-    ck = next((k for k in ("completion", "label", "response", "output") if k in sample), None)
-    ik = "row_id" if "row_id" in sample else next((k for k in sample if "row_id" in k), None)
-    if not (pk and ck and ik):
-        sys.exit(f"Could not map the exported columns {sorted(sample)} (need prompt/completion/row_id). Inspect {out}.")
-    adapted = [{"row_id": r[ik], "prompt": r[pk], "completion": r[ck]} for r in raw]
-    kept, stats = check_adapted(adapted, original)
-    (DATA / "adapted_train.jsonl").write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in kept) + "\n", encoding="utf-8")
-    report = {"dataset_id": dataset_id, "credits_estimate": quote["estimated_credits_consumed"], "checks": stats,
-              "note": "Rows are kept only if the rewritten completion still carries the original label. Training uses the kept rows."}
-    (RESULTS / "adaption_run.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
-    print(json.dumps(report, indent=1))
+    print(json.dumps(process_download(original, dataset_id, quote["estimated_credits_consumed"]), indent=1))
 
 
 if __name__ == "__main__":

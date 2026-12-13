@@ -123,7 +123,7 @@ def build_graph(ctx: Ctx):
         update: dict = {"und": und, "confidence": und.confidence, "turn_count": state.get("turn_count", 0) + 1}
         slots = {**state.get("slots", {}), **und.slots}
         intent = state.get("intent")
-        confident_new = und.intent in (*FLOWS, "faq") and und.confidence >= 0.75
+        confident_new = und.intent in (*FLOWS, "faq") and und.confidence >= ctx.threshold  # one rule: below the handoff threshold hand off, at or above it act
         if confident_new and und.intent in FLOWS and und.intent != intent:
             if intent in FLOWS:  # switching flow mid-call: drop the old proposal, keep what we learned
                 update.update(proposed_slot=None, target=None, pending=None, fail_count=0)

@@ -107,15 +107,19 @@ measures wording generalisation and not template memorisation.
 ### Results
 
 <!-- results:start -->
-Evaluated 2026-12-12 on **101 held-out request turns** from 50 **synthetic** test conversations (half use phrasing never seen in training). Local LoRA fine-tune of google/muril-base-cased.
+Evaluated 2026-12-12 on **101 held-out request turns** from 50 **synthetic** test conversations (half use phrasing never seen in training). Local LoRA fine-tune of google/muril-base-cased; served model: synthetic data.
 
 | Model | Intent accuracy | Macro-F1 | Handoff precision | Handoff recall | Latency / classification | Cost per 1k |
 |---|---|---|---|---|---|---|
-| Rules baseline | 78.2% | 75.5% | 37.5% | 90.0% | 1 ms | $0 (runs locally) |
+| Rules baseline | 78.2% | 75.5% | 37.5% | 90.0% | 2 ms | $0 (runs locally) |
 | Generic LLM (gemini-3.1-flash-lite) | 99.0% | 98.7% | 90.9% | 100.0% | 1746 ms | n/a (price not configured) |
-| Adapted (synthetic data) | 88.1% | 81.2% | 61.5% | 80.0% | 38 ms | $0 (runs locally) |
+| Adapted: served (synthetic data) | 88.1% | 81.2% | 61.5% | 80.0% | 37 ms | $0 (runs locally) |
+| Adapted (Adaption-curated data) | 87.1% | 81.7% | 29.6% | 80.0% | 37 ms | $0 (runs locally) |
+| Adapted (deduplicated data) | 83.2% | 81.6% | 25.6% | 100.0% | 38 ms | $0 (runs locally) |
 
-Intent accuracy on **phrasing never seen in training** (n=49): Rules baseline: 61.2%; Generic LLM (gemini-3.1-flash-lite): 100.0%; Adapted (synthetic data): 75.5%.
+Intent accuracy on **phrasing never seen in training** (n=49): Rules baseline: 61.2%; Generic LLM (gemini-3.1-flash-lite): 100.0%; Adapted: served (synthetic data): 75.5%; Adapted (Adaption-curated data): 73.5%; Adapted (deduplicated data): 65.3%.
+
+Adaption dataset optimization: 835 of 1644 rows returned (643 of 643 unique utterance/label pairs kept); 0 of 835 rewritten completions carried a usable label, so only the row selection was used.
 
 Note: Generic LLM cost is n/a: set GENERIC_PRICE_IN_PER_1M and GENERIC_PRICE_OUT_PER_1M (USD per 1M tokens) to compute it; token counts are measured.
 <!-- results:end -->
@@ -130,7 +134,7 @@ treat differences of a few points as noise, and do not read them as real-world a
 not used (their message formats were not verified). Latency per turn is measured and shown in the call panel.
 
 **Adaption (dataset optimization, custom model training, continuous learning).**
-- *Dataset optimization:* `ml/train_adaption.py` uploads the synthetic training split to Adaption, runs `datasets.adapt`, downloads the optimized rows and keeps only rows whose label still matches the original. Results and the label-agreement stats are in the Results section above.
+- *Dataset optimization:* `ml/train_adaption.py` uploaded the synthetic training split (1,644 rows) to Adaption and ran `datasets.adapt` (17 credits). **What it actually did here:** it returned 835 rows (all 643 unique utterance/label pairs, about half the duplicate rows dropped), left our labels untouched, and replaced the completions with long chat-assistant style replies that do not carry a label (0 of 835), so those rewrites were not usable for a classifier. We trained on our own utterance and label for the rows Adaption kept. A plain-deduplication control was trained too. **Result: no improvement** over training on the full original data (see the table); it did beat plain deduplication. Adaption's step is built for instruction-tuning data, which is a poor fit for short labelled utterances.
 - *Custom model training:* a LoRA fine-tune of MuRIL with intent and handoff heads (`ml/train_lora.py`), trained on the original and on the Adaption-optimized data, compared on the held-out set. Adaption's AutoScientist was **not** used: its docs recommend 20,000+ rows (we have about 1,600) and do not say how to serve the downloaded checkpoint.
 - *Continuous learning:* the owner marks a wrong intent in a transcript, the correction is stored, `ml/retrain.py` fine-tunes from the current model with the corrections oversampled, re-evaluates on the held-out set, and promotes the new model only if it did not regress. The dashboard has a Retrain button with live status.
 
@@ -142,7 +146,7 @@ logs hold no names or numbers, and the adapted model runs locally. Honest caveat
 
 ## Limitations (please read)
 
-- Synthetic data only; real-call accuracy is unknown. The adapted model's confidence is under-calibrated, so some correct predictions fall under the 0.6 handoff threshold.
+- Synthetic data only; real-call accuracy is unknown. The adapted model is less accurate than the generic LLM on the held-out set, and Adaption's dataset step did not improve it. The adapted model's confidence is under-calibrated, so some correct predictions fall under the 0.6 handoff threshold.
 - Each turn takes about 2-4 s with Gemini plus about 1 s of speech synthesis: slower than a human receptionist.
 - Hindi FAQ answers in mock mode are static templates; with Gemini they come from the knowledge base.
 - Cancel/reschedule are verified by name + phone only.

@@ -124,7 +124,7 @@ def run_adapted(rows, model_dir: Path):
 def label_for(model_dir: Path) -> str:
     cfg = json.loads((model_dir / "config.json").read_text(encoding="utf-8"))
     src = cfg.get("source", "")
-    kind = "Adaption-optimized data" if "Adaption" in src else "synthetic data"
+    kind = "Adaption-curated data" if "Adaption" in src else "deduplicated data" if "duplicates" in src else "synthetic data"
     if "corrections" in src:
         kind += " + owner corrections"
     return f"Adapted ({kind})" if model_dir.name != "adapted" else f"Adapted: served ({kind})"

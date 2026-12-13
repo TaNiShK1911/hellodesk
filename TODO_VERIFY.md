@@ -72,6 +72,14 @@ To switch on: set `GNANI_API_KEY`, `MOCK_VOICE=0`.
 - The dashboard has no authentication (demo mode, per scope). Anyone who can reach the backend port can read transcripts and phone numbers: do not expose it publicly as is.
 - Calls-per-day buckets use UTC dates; call times are shown in IST.
 
+## Adaption (Task 6): what was run and found
+- Run: `datasets.adapt` on the 1,644-row synthetic TRAIN split (never val/test), column mapping prompt=utterance, completion=label, context=[language]; estimated 17 credits; it took **well over 75 minutes** against a 31-minute estimate. Credits were reserved at launch; the balance and the money value of a credit were never visible to us.
+- Output (`ml/data/adaption_download.jsonl`, gitignored): 835 rows, columns `enhanced_prompt` (always empty), `enhanced_completion` (free text, ~500 characters, **0 of 835 carry our label**), original `utterance`/`label`/`row_id`. Labels were unchanged. Report: `ml/results/adaption_run.json`.
+- A first version of our post-processing picked the original columns by mistake and reported a meaningless "835 kept, 0 changed". That was found and fixed; the committed report is from the corrected code.
+- Outcome on the held-out set: Adaption-curated rows 87.1% intent accuracy vs 88.1% for the full original data (within noise at n=101) and clearly worse handoff precision; better than the plain-dedupe control (83.2%). Not an improvement.
+- AutoScientist (model training) was **not** used: docs recommend 20,000+ domain rows and say nothing about serving a downloaded checkpoint.
+- Not tested: other Adaption recipes (`augment`, `expand`, `translate`, `localize`, `invent`) that may suit classification data better than `adapt`.
+
 ## Telephony (Task 8): researched, deliberately NOT implemented
 Twilio's public pages (read 2026-12-13) confirm: bidirectional audio uses `<Connect><Stream url="wss://...">` (one stream per call, `wss` only, no query string, parameters via `<Parameter>`, inbound track only, your server must accept secure WebSockets on 443 and validate `X-Twilio-Signature`); outbound calls to India must come from non-Indian numbers; commercial calls need recipient consent (TRAI).
 **Could not confirm**: whether local +91 numbers are sold at all, KYC/approval time, any India price, trial-account limits (the help article would not load), and the Media Streams audio encoding (mulaw 8 kHz is the commonly used format but the page that documents it was not read). Building the bridge also needs a paid Twilio account, a number, and a public wss URL (ngrok), i.e. credentials and money, so it was skipped rather than written blind. The existing pipeline is ready for it: a Twilio bridge would only need to feed 8 kHz audio into `CallSession.handle_audio` (Gnani STT accepts `x-sample-rate: 8000` on its realtime API) and request mulaw/8 kHz TTS (`container: mulaw` is documented for Gnani TTS).

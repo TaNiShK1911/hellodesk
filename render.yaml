@@ -1,4 +1,4 @@
-# Render Blueprint for the Hellodesk backend (FastAPI). Frontend: Vercel (see DEPLOY.md).
+# Render Blueprint for the Hellodesk backend (FastAPI). Frontend: Vercel.
 # Secrets are declared with `sync: false`: Render asks for them in the dashboard and they are never stored in git.
 services:
   - type: web

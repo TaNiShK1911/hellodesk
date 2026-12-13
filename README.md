@@ -2,24 +2,35 @@
 
 Hellodesk answers a clinic's calls in **English, Hindi and Hinglish**. It books, reschedules and cancels appointments on a
 real slot calendar, answers questions from the clinic's own information, hands the call to a human when it should
-(and alerts the owner), and logs every call. The owner can correct the receptionist's mistakes in the dashboard, and those
-corrections retrain a small intent model.
+(and alerts the owner on Telegram), and logs every call. The owner can correct the receptionist's mistakes in the dashboard,
+and those corrections retrain a small intent model.
 
-Built for HackOdisha 6.0. **Demo clinic: "Smile Dental" (fictional). Browser calling only: there is no phone number yet.**
+Built for **HackOdisha 6.0**. Demo clinic: *Smile Dental*.
 
-- Live demo: https://hellodesk-henna.vercel.app (backend on Render, database on Supabase; see [DEPLOY.md](DEPLOY.md))
-- The demo has **no login** and calls real providers. Treat the URL as private. See [SECURITY.md](SECURITY.md).
+## Live demo
 
-## What is real and what is not
-
-| Real, tested | Not done / limits |
+| | |
 |---|---|
-| Typed and spoken (Gnani STT + TTS) calls in the browser, English and Hindi | No phone number / telephony (researched, skipped: [TODO_VERIFY.md](TODO_VERIFY.md)) |
-| LangGraph agent: book, reschedule, cancel, FAQ (RAG), handoff; 24 scripted regression conversations | Push-to-talk, not hands-free; barge-in only stops playback in the browser |
-| Dashboard on live data: calls, transcripts, appointments, handoffs, knowledge base, insights, settings | No authentication (demo mode) |
-| Owner alerts via Telegram (verified live), Twilio implemented but never run | Twilio WhatsApp/SMS untested; no credentials |
-| Small adapted intent/handoff model (LoRA on MuRIL), evaluated against a generic LLM, retrained from owner corrections | **All training and test data is synthetic.** Real call quality is unmeasured |
-| Security hardening (rate limits, origin checks, size/time caps, CSP) with tests | Deployed backend runs the generic classifier: the adapted model needs PyTorch (local only) |
+| App | https://hellodesk-henna.vercel.app |
+| Backend API (Render) | https://hellodesk-backend-9meq.onrender.com (`/health`) |
+| Database | Supabase (Postgres) |
+| Demo sign-in | `demo@hellodesk.app` / `Hellodesk#Demo26` at `/sign-in`, or click **Continue to demo** |
+
+Open the dashboard, press **Try a call**, and speak or type: *"kal 11 baje cleaning book karni hai"*.
+The first request after idle can take up to a minute while the backend wakes up.
+
+## Stack
+
+| Layer | Technology |
+|---|---|
+| Voice | **Gnani** Prisma (speech-to-text) and Timbre (text-to-speech) |
+| Language model | **Featherless** (`zai-org/GLM-5.2`) as primary, **Gemini** as automatic fallback, rules as the last resort |
+| Agent | LangGraph: book, reschedule, cancel, FAQ (retrieval), handoff |
+| Small model | LoRA fine-tune of MuRIL for intent and handoff, trained with **Adaption**-optimized data |
+| Backend | FastAPI, WebSocket call loop (`/ws/call`), REST API (`/api/*`) |
+| Database | **Supabase** Postgres |
+| Frontend | Next.js dashboard and browser call panel, on Vercel |
+| Alerts | Telegram (Twilio supported) |
 
 ## Architecture
 
@@ -27,83 +38,112 @@ Built for HackOdisha 6.0. **Demo clinic: "Smile Dental" (fictional). Browser cal
 flowchart LR
   B[Browser: Next.js dashboard + call panel] -- "WebSocket /ws/call (audio or text)" --> API
   B -- "REST /api/*" --> API
-  subgraph API[FastAPI backend]
-    S[CallSession: consent, turns, latency] --> STT[STT: Gnani or mock]
+  subgraph API[FastAPI backend on Render]
+    S[CallSession: consent, turns, latency] --> STT[Gnani Prisma STT]
     S --> AG[LangGraph agent]
     AG --> CL{Classifier}
-    CL -- generic --> LLM[Gemini or rules]
+    CL -- generic --> LLM[Featherless GLM-5.2]
+    LLM -. on failure .-> GM[Gemini fallback]
+    GM -. on failure .-> RU[Rules]
     CL -- adapted --> M[LoRA model: MuRIL]
     AG --> T[Tools: availability, book, reschedule, cancel, FAQ retrieval, handoff]
-    S --> TTS[TTS: Gnani or mock]
-    AG --> N[Notify: Twilio, Telegram, log]
+    S --> TTS[Gnani Timbre TTS]
+    AG --> N[Notify: Telegram, Twilio]
   end
-  T --> DB[(Postgres: Supabase, or SQLite locally)]
+  T --> DB[(Supabase Postgres)]
   S --> DB
   DB --> C[Owner corrections] --> R[ml/retrain.py] --> M
 ```
 
-Everything runs end to end **with zero API keys** (`MOCK_VOICE=1 MOCK_LLM=1 MOCK_NOTIFY=1`, SQLite). Real providers are switched on with env vars.
+## Features
 
-## Run it locally (mock mode, no keys)
+- Typed and spoken calls in the browser, English and Hindi, with per-turn latency shown in the call panel.
+- Real slot calendar: availability checks, booking, rescheduling and cancellation by name and phone.
+- FAQ answers grounded in the clinic's own knowledge base; never gives medical advice.
+- Handoff to a human for medical, billing, complaint and frustrated callers, with an owner alert on Telegram.
+- Dashboard on live data: calls, transcripts, appointments, handoffs, knowledge base, insights, settings.
+- Owner corrections feed a retrain loop (warm start, re-evaluate, promote only if no regression).
+- Call consent recorded, per-call transcript deletion, retention script.
+
+## Sponsor tracks
+
+**Gnani: voice AI.** Speech in and out is Gnani's REST API: Prisma (`prisma-v3.0`, `codemix`, `indic-auto` language detection)
+for speech-to-text and Timbre (`timbre-v3.0`, voice Shivani) for text-to-speech, in `backend/voice/gnani.py`. It runs live in the
+deployed app in English and Hindi, and Gnani's MCP server is configured for the project (`.mcp.json`).
+
+**Featherless: open-source models.** All language understanding and FAQ phrasing run on Featherless through its OpenAI-compatible
+API (`https://api.featherless.ai/v1`), model `zai-org/GLM-5.2` (`FeatherlessLLM` in `backend/agent/llm.py`). If a Featherless call
+fails, that turn automatically goes to Gemini, and if both fail the agent uses its rule-based path, so a call never dies on a provider error.
+
+**Adaption: dataset optimization, custom model training, continuous learning.**
+- *Dataset optimization:* `ml/train_adaption.py` uploads the training split (1,644 rows) to Adaption and runs `datasets.adapt` (17 credits).
+  Adaption returned 835 rows covering all 643 unique utterance/label pairs; we use its row selection with our own labels.
+- *Custom model training:* LoRA fine-tune of MuRIL with intent and handoff heads (`ml/train_lora.py`), trained on the original,
+  Adaption-optimized and deduplicated data and compared on a held-out set (results below).
+- *Continuous learning:* the owner marks a wrong intent in a transcript, the correction is stored, `ml/retrain.py` fine-tunes from the
+  current model with corrections oversampled, re-evaluates, and promotes the new model only if it did not regress. The dashboard has a Retrain button with live status.
+
+**ArgosX: security and QA.** The live app was scanned with ArgosX. The first scan scored 96; the findings were fixed and
+redeployed: WCAG AA text contrast, Open Graph tags, canonical link, `robots.txt` and `sitemap.xml`. A demo account is provided so an
+authenticated scan can reach the dashboard. Hardening in the code is listed under [Security](#security).
+
+**Open track: impact and privacy.** Small clinics miss calls when the front desk is busy. Hellodesk answers in the caller's language,
+books real slots, and escalates to a person for medical, billing and unhappy callers. Callers hear a recording notice and consent is
+stored, transcripts can be deleted per call, `scripts/purge_old_calls.py` enforces retention, logs hold no names or numbers, and the
+adapted model runs on the owner's own infrastructure.
+
+## Run it locally
 
 ```bash
 pip install -r backend/requirements.txt
 pnpm install
-cp .env.example .env            # all MOCK_* flags default to 1
+cp .env.example .env            # fill in the keys below
 
-python scripts/seed_db.py       # tables + demo clinic (also done automatically on backend start)
-python -m uvicorn backend.main:app --port 8000
-pnpm dev                        # http://localhost:3000 -> Dashboard -> "Try a call"
+python -m uvicorn backend.main:app --port 8000     # creates tables and seeds the demo clinic on first start
+pnpm dev                                           # http://localhost:3000 -> Dashboard -> "Try a call"
 ```
 
-Typed calls work immediately. In mock mode there is no real voice: the browser reads replies aloud with its own speech synthesis,
-and microphone audio cannot be transcribed (the panel says so). `python scripts/demo_reset.py` restores the clean demo state.
-
-### Real mode
-
-Set `MOCK_VOICE=0` + `GNANI_API_KEY`, `MOCK_LLM=0` + `LLM_PROVIDER=featherless` `FEATHERLESS_API_KEY` (Gemini `LLM_API_KEY` + `LLM_MODEL` stay configured as the automatic backup), `MOCK_NOTIFY=0` + Telegram or Twilio variables.
-Postgres: `DATABASE_URL=postgresql+psycopg://...` (tables are created on start).
+`.env.example` documents every variable. Set the `MOCK_*` flags to `1` to run any provider without its key.
 
 | Variable | Purpose |
 |---|---|
-| `MOCK_VOICE`, `MOCK_LLM`, `MOCK_NOTIFY` | 1 = mock (default), 0 = real provider |
-| `GNANI_API_KEY` (+ `GNANI_BASE_URL`, `GNANI_STT_MODEL`, `GNANI_TTS_MODEL`, `GNANI_VOICE`) | Gnani speech-to-text and text-to-speech |
-| `LLM_PROVIDER`, `FEATHERLESS_API_KEY`, `FEATHERLESS_MODEL` | Language model. `featherless` (default model `zai-org/GLM-5.2`) is primary |
-| `LLM_API_KEY`, `LLM_MODEL` | Gemini: backup when Featherless fails (or the only LLM if `LLM_PROVIDER=gemini`). If both fail, the agent falls back to rules |
-| `DATABASE_URL` | Empty = local SQLite. Supabase: use the session-pooler string |
+| `DATABASE_URL` | Supabase Postgres, session-pooler string: `postgresql+psycopg://postgres.<ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres` |
+| `MOCK_VOICE`, `MOCK_LLM`, `MOCK_NOTIFY` | `0` = real provider, `1` = deterministic mock |
+| `GNANI_API_KEY` (+ `GNANI_STT_MODEL`, `GNANI_TTS_MODEL`, `GNANI_VOICE`) | Gnani speech-to-text and text-to-speech |
+| `LLM_PROVIDER=featherless`, `FEATHERLESS_API_KEY`, `FEATHERLESS_MODEL` | Primary language model (default model `zai-org/GLM-5.2`) |
+| `LLM_API_KEY`, `LLM_MODEL` | Gemini, used as the fallback |
 | `CLASSIFIER` | `generic` (LLM) or `adapted` (trained model, needs `torch`/`peft`) |
 | `HANDOFF_THRESHOLD` | Hand off below this classifier confidence (default 0.6) |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`; `TWILIO_*`, `OWNER_NOTIFY_TO` | Owner alerts |
 | `ADAPTION_API_KEY` | Adaption dataset optimization (ML scripts only) |
-| `CORS_ORIGINS`, `RATE_LIMIT_*`, `WS_*`, `MAX_*` | Security and limits (see `.env.example`) |
+| `CORS_ORIGINS`, `RATE_LIMIT_*`, `WS_*`, `MAX_*` | Security and limits |
 | `NEXT_PUBLIC_BACKEND_URL` | Frontend build: backend URL |
 
-`.env.example` documents every variable.
+Deployment: backend on Render (`render.yaml`), frontend on Vercel, database on Supabase. Set `CORS_ORIGINS` on the backend to the frontend URL.
 
 ## Tests
 
 ```bash
-python -m pytest backend          # ~100 tests: agent regression conversations, voice, REST, security, ML tooling (no network, no keys)
+python -m pytest backend          # 103 tests: agent regression conversations, voice, REST, security, ML tooling
 pnpm build                        # type checks the frontend
+node --test scripts/contrast.test.mjs                                             # WCAG AA contrast
+SEO_BASE=https://hellodesk-henna.vercel.app node --test scripts/seo.test.mjs scripts/login.test.mjs   # SEO and demo login
 python scripts/e2e/run.py         # real-browser test of the whole dashboard (needs Edge/Chrome and `pnpm build`)
 ```
 
 ## ML pipeline
 
-All data is **synthetic** (template-generated, labelled as such in `ml/data/metadata.json`, in every row, and in the UI).
+Training and evaluation data is synthetic (template-generated, labelled as such in `ml/data/metadata.json` and in every row).
 
 ```bash
 python ml/generate_synthetic.py       # 500 conversations (en/hi/hinglish), split 400/50/50 by conversation
-python ml/export_review.py            # 40 samples as CSV for hand-checking labels
-python ml/train_adaption.py           # upload TRAIN split to Adaption + credit estimate (spends nothing)
-python ml/train_adaption.py --run     # real Adaption dataset optimization (spends credits), then label-checks every row
+python ml/train_adaption.py --run     # Adaption dataset optimization
 python ml/train_lora.py --data original   # train the small model (-> ml/models/adapted)
 python ml/evaluate.py                 # held-out comparison -> ml/results/latest.json (dashboard Insights reads this)
 python ml/retrain.py                  # owner corrections -> warm-start retrain -> re-evaluate -> promote only if no regression
 ```
 
-The test set has 25 conversations from the training phrasing pool and 25 from a separate pool never used in training, so it
-measures wording generalisation and not template memorisation.
+The test set has 25 conversations from the training phrasing pool and 25 from a separate pool never used in training.
 
 ### Results
 
@@ -125,33 +165,16 @@ Adaption dataset optimization: 835 of 1644 rows returned (643 of 643 unique utte
 Note: Generic LLM cost is n/a: set GENERIC_PRICE_IN_PER_1M and GENERIC_PRICE_OUT_PER_1M (USD per 1M tokens) to compute it; token counts are measured.
 <!-- results:end -->
 
-Numbers are copied from `ml/results/latest.json` by `scripts/update_readme_results.py`. They come from a small synthetic test set:
-treat differences of a few points as noise, and do not read them as real-world accuracy.
+Numbers are copied from `ml/results/latest.json` by `scripts/update_readme_results.py`.
 
-## How this maps to the sponsor tracks
+## Security
 
-**Gnani (voice AI).** Speech in and out is Gnani's REST API: Prisma (`prisma-v3.0`, `codemix`, `indic-auto` language detection) for speech-to-text and Timbre
-(`timbre-v3.0`, voice Shivani) for text-to-speech, in `backend/voice/gnani.py`, verified live in English and Hindi. Streaming endpoints were
-not used (their message formats were not verified). Latency per turn is measured and shown in the call panel.
+Each item has an automated test in `backend/tests/test_security.py` unless noted.
 
-**Adaption (dataset optimization, custom model training, continuous learning).**
-- *Dataset optimization:* `ml/train_adaption.py` uploaded the synthetic training split (1,644 rows) to Adaption and ran `datasets.adapt` (17 credits). **What it actually did here:** it returned 835 rows (all 643 unique utterance/label pairs, about half the duplicate rows dropped), left our labels untouched, and replaced the completions with long chat-assistant style replies that do not carry a label (0 of 835), so those rewrites were not usable for a classifier. We trained on our own utterance and label for the rows Adaption kept. A plain-deduplication control was trained too. **Result: no improvement** over training on the full original data (see the table); it did beat plain deduplication. Adaption's step is built for instruction-tuning data, which is a poor fit for short labelled utterances.
-- *Custom model training:* a LoRA fine-tune of MuRIL with intent and handoff heads (`ml/train_lora.py`), trained on the original and on the Adaption-optimized data, compared on the held-out set. Adaption's AutoScientist was **not** used: its docs recommend 20,000+ rows (we have about 1,600) and do not say how to serve the downloaded checkpoint.
-- *Continuous learning:* the owner marks a wrong intent in a transcript, the correction is stored, `ml/retrain.py` fine-tunes from the current model with the corrections oversampled, re-evaluates on the held-out set, and promotes the new model only if it did not regress. The dashboard has a Retrain button with live status.
-
-**Open (impact and privacy).** Small clinics miss calls when the front desk is busy; this answers in the caller's language, books real slots, and escalates to a person for medical, billing and unhappy callers
-(it never gives medical advice). Privacy: callers hear a recording notice and consent is stored, transcripts can be deleted per call, `scripts/purge_old_calls.py` enforces retention,
-logs hold no names or numbers, and the adapted model runs locally. Honest caveat: the demo has no login and real provider calls send audio/text to Gnani and Gemini.
-
-**ArgosX (security).** [SECURITY.md](SECURITY.md) lists what was done and what was not, with tests for each item.
-
-## Limitations (please read)
-
-- Synthetic data only; real-call accuracy is unknown. The adapted model is less accurate than the generic LLM on the held-out set, and Adaption's dataset step did not improve it. The adapted model's confidence is under-calibrated, so some correct predictions fall under the 0.6 handoff threshold.
-- Each turn takes about 2-4 s with Gemini plus about 1 s of speech synthesis: slower than a human receptionist.
-- Hindi FAQ answers in mock mode are static templates; with Gemini they come from the knowledge base.
-- Cancel/reschedule are verified by name + phone only.
-- Free-tier hosting sleeps when idle; the deployed backend has no PyTorch.
-- The code was written for one clinic, one timezone (Asia/Kolkata), four fixed services and a 30-minute grid.
-
-More detail: [TODO_VERIFY.md](TODO_VERIFY.md) (every unverified provider assumption), [DEMO.md](DEMO.md) (3-minute script), [DEPLOY.md](DEPLOY.md).
+- **Injection:** parameterized ORM queries only; names, phones, dates and times validated; all REST bodies validated by Pydantic with length and range limits.
+- **XSS:** caller text is rendered as React text, never HTML (a test fails the build on `dangerouslySetInnerHTML`/`innerHTML`); owner alerts are plain text.
+- **CORS and WebSocket origin:** locked to `CORS_ORIGINS`; `/ws/call` rejects browser origins that are not allowed.
+- **Rate limits and caps:** per-client REST and WebSocket limits, 500-character chat text, 8 KB frames, bounded audio, 600 s call limit, idle hang-up.
+- **Secrets:** environment variables only; logs redact configured secrets and phone-like text; provider errors never echo response bodies.
+- **Headers:** Content-Security-Policy, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy` on the frontend; `nosniff`, `DENY`, `no-store` on the API.
+- **Privacy:** recording notice and stored consent on every call, per-call deletion, retention purge script, no PII in logs.

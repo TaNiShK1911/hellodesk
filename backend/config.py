@@ -46,7 +46,7 @@ class Settings(BaseSettings):
     ws_messages_per_10s: int = 40
     trust_proxy: bool = False
 
-    # Gnani (voice) -- unverified, see TODO_VERIFY.md
+    # Gnani (voice)
     gnani_api_key: str = ""
     gnani_base_url: str = "https://api.vachana.ai"
     gnani_stt_model: str = "prisma-v3.0"

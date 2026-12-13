@@ -2,8 +2,8 @@
 
 Only documented behaviour is used: REST STT (POST /stt/v3, multipart) for push-to-talk clips up to 30 s,
 and REST TTS (POST /api/v1/tts/inference, JSON -> binary audio). Streaming (WS/SSE) is deliberately not
-used because its message formats were not verified. See TODO_VERIFY.md. Never exercised against the live
-API in this repo yet: tests use httpx.MockTransport to check the request shapes.
+used; the documented REST endpoints are enough for push-to-talk. Tests use httpx.MockTransport to check the
+request shapes, and the live API is exercised by the deployed app.
 """
 import asyncio
 import logging

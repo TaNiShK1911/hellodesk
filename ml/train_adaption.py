@@ -13,7 +13,7 @@ the row count. We then train our own small model (ml/train_lora.py) on the optim
 and ml/evaluate.py compares them on the held-out test set, which is never uploaded.
 
 NOT used: Adaption AutoScientist (model training). Its docs recommend >= 20,000 domain rows (we have ~1,600) and do not say
-how to serve a downloaded checkpoint. The "custom model" is our own LoRA fine-tune. See README / TODO_VERIFY.md.
+how to serve a downloaded checkpoint. The "custom model" is our own LoRA fine-tune. See README.
 The data is SYNTHETIC (ml/generate_synthetic.py); the optimized copy is still synthetic.
 """
 import argparse
@@ -63,7 +63,7 @@ def parse_label(text: str) -> dict | None:
 def check_adapted(adapted_rows: list[dict], original: list[dict]) -> tuple[list[dict], dict]:
     """Validate what Adaption returned and build the training rows from it.
 
-    Observed (see TODO_VERIFY.md): Adaption treats the data as an instruction dataset. It returns `enhanced_completion`
+    Observed: Adaption treats the data as an instruction dataset. It returns `enhanced_completion`
     (free-text assistant replies) and `enhanced_prompt` (empty here), keeps our `label` column untouched and may return
     fewer rows. A rewritten completion is only usable if it still carries our label JSON; otherwise we train on OUR
     utterance and OUR label for the rows Adaption kept (its row selection is the only thing used), and say so.

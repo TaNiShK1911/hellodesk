@@ -27,7 +27,7 @@ Blueprint: **New → Blueprint →** pick this repo (`render.yaml`). Set the `sy
 |---|---|
 | `DATABASE_URL` | from step 1 |
 | `CORS_ORIGINS` | the Vercel URL (set after step 3; use `http://localhost:3000` until then) |
-| `LLM_API_KEY`, `GNANI_API_KEY` | your keys |
+| `FEATHERLESS_API_KEY`, `LLM_API_KEY`, `GNANI_API_KEY` | your keys (Featherless is the primary LLM; `LLM_API_KEY` is the Gemini backup) |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | your bot and chat |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_KEY` | optional (not used by the backend today) |
 

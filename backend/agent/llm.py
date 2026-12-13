@@ -1,9 +1,11 @@
-"""LLM provider interface. MockLLM is deterministic (rules + templates); GeminiLLM is the real provider.
+"""LLM provider interface. MockLLM is deterministic (rules + templates); FeatherlessLLM is the primary real
+provider (OpenAI-compatible API) and GeminiLLM is the backup behind it (see FallbackLLM / get_llm).
 
 Design: the dialog logic (slot filling, availability, booking) lives in the LangGraph nodes and is
 deterministic. The LLM is used for (1) understanding the caller's utterance and (2) phrasing grounded FAQ
 answers. Everything else uses vetted templates, so facts (date, time, service, price) can never be garbled.
-Any Gemini failure falls back to the rule-based path, so a live demo does not die on an API hiccup.
+Any provider failure falls back (Featherless -> Gemini -> rules), so a live demo does not die on an API hiccup.
+A Gemini-only failure falls back to the rule-based path, so a live demo does not die on an API hiccup.
 """
 import json
 import logging
@@ -102,7 +104,7 @@ class GeminiLLM(LLM):
             self.failures += 1
             if self.strict:
                 raise LLMError(str(exc)) from exc
-            log.warning("gemini understand failed, using rules", extra={"error": str(exc)[:80]})
+            log.warning("%s understand failed, using rules", self.name, extra={"error": str(exc)[:80]})
             return rules
 
     @staticmethod
@@ -146,17 +148,86 @@ class GeminiLLM(LLM):
                 return fallback  # empty fallback means the agent hands off instead of improvising
             answer = str(data.get("answer", "")).strip()
         except (LLMError, ValueError, TypeError, AttributeError) as exc:
-            log.warning("gemini faq failed, using template", extra={"error": str(exc)[:80]})
+            if self.strict:
+                raise LLMError(str(exc)) from exc
+            log.warning("%s faq failed, using template", self.name, extra={"error": str(exc)[:80]})
             return fallback
         return answer if 0 < len(answer.split()) <= 32 else fallback
+
+
+def _strip_fence(text: str) -> str:
+    t = text.strip()
+    if t.startswith("```"):
+        t = re.sub(r"^```[a-zA-Z]*\s*|\s*```$", "", t)
+    return t
+
+
+class FeatherlessLLM(GeminiLLM):
+    """Featherless.ai (OpenAI-compatible chat completions). Same prompts and validation as GeminiLLM; only transport differs."""
+    name = "featherless"
+
+    def __init__(self, api_key: str, model: str, base_url: str = "https://api.featherless.ai/v1",
+                 client: httpx.AsyncClient | None = None, strict: bool = False):
+        super().__init__(api_key, model, client, strict)
+        self.base_url = base_url.rstrip("/")
+
+    async def _generate(self, system: str, user: str) -> str:
+        body = {"model": self.model, "temperature": 0, "max_tokens": 1500,  # headroom: reasoning models think before answering
+                "response_format": {"type": "json_object"},
+                "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
+        try:
+            async with (self._client or httpx.AsyncClient(timeout=httpx.Timeout(10.0, connect=4.0))) as client:
+                resp = await client.post(f"{self.base_url}/chat/completions", headers={"Authorization": f"Bearer {self.api_key}"}, json=body)
+        except httpx.HTTPError as exc:
+            raise LLMError("featherless unreachable") from exc
+        if resp.status_code != 200:
+            raise LLMError(f"featherless http {resp.status_code}")  # never include the body or URL (may echo secrets)
+        try:
+            data = resp.json()
+            usage = data.get("usage") or {}
+            self.tokens_in += usage.get("prompt_tokens", 0)
+            self.tokens_out += usage.get("completion_tokens", 0)
+            content = data["choices"][0]["message"]["content"]
+            if not isinstance(content, str) or not content.strip():
+                raise LLMError("featherless empty response")
+            return _strip_fence(content)
+        except (KeyError, IndexError, ValueError, TypeError) as exc:
+            raise LLMError("featherless bad response") from exc
+
+
+class FallbackLLM(LLM):
+    """Primary (strict, so errors surface) with a backup provider; the backup itself falls back to rules."""
+    slow = True
+
+    def __init__(self, primary: LLM, backup: LLM):
+        self.primary, self.backup = primary, backup
+        self.name = primary.name
+
+    async def understand(self, text, *, today, awaiting, language) -> Understanding:
+        try:
+            return await self.primary.understand(text, today=today, awaiting=awaiting, language=language)
+        except LLMError as exc:
+            log.warning("%s failed, using backup %s", self.primary.name, self.backup.name, extra={"error": str(exc)[:80]})
+            return await self.backup.understand(text, today=today, awaiting=awaiting, language=language)
+
+    async def answer_faq(self, question, chunks, language, fallback) -> str:
+        try:
+            return await self.primary.answer_faq(question, chunks, language, fallback)
+        except LLMError as exc:
+            log.warning("%s failed, using backup %s", self.primary.name, self.backup.name, extra={"error": str(exc)[:80]})
+            return await self.backup.answer_faq(question, chunks, language, fallback)
 
 
 def get_llm() -> LLM:
     s = get_settings()
     if s.mock_llm:
         return MockLLM()
-    if s.llm_provider == "gemini" and s.llm_api_key and s.llm_model:
-        return GeminiLLM(s.llm_api_key, s.llm_model)
+    gemini = GeminiLLM(s.llm_api_key, s.llm_model) if s.llm_api_key and s.llm_model else None
+    if s.llm_provider == "featherless" and s.featherless_api_key:
+        primary = FeatherlessLLM(s.featherless_api_key, s.featherless_model, s.featherless_base_url, strict=True)
+        return FallbackLLM(primary, gemini or MockLLM())  # Gemini is the backup when configured, else the rules
+    if s.llm_provider in ("gemini", "featherless") and gemini:  # featherless without its key yet: Gemini alone, not the mock
+        return gemini
     log.warning("MOCK_LLM=0 but the LLM provider is not fully configured; using the mock LLM")
     return MockLLM()
 

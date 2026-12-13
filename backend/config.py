@@ -56,6 +56,10 @@ class Settings(BaseSettings):
     llm_provider: str = ""
     llm_api_key: str = ""
     llm_model: str = ""
+    # Featherless (primary LLM when LLM_PROVIDER=featherless; the llm_* settings above then configure the Gemini backup)
+    featherless_api_key: str = ""
+    featherless_model: str = "zai-org/GLM-5.2"
+    featherless_base_url: str = "https://api.featherless.ai/v1"
     # Adaption (dataset optimization / training) -- unverified
     adaption_api_key: str = ""
     adaption_base_url: str = ""
@@ -89,7 +93,7 @@ class Settings(BaseSettings):
 
     @property
     def secret_values(self) -> list[str]:
-        vals = [self.gnani_api_key, self.llm_api_key, self.adaption_api_key, self.supabase_service_key,
+        vals = [self.gnani_api_key, self.llm_api_key, self.featherless_api_key, self.adaption_api_key, self.supabase_service_key,
                 self.twilio_auth_token, self.telegram_bot_token]
         return [v for v in vals if v]
 

@@ -4,7 +4,7 @@ from datetime import date
 import httpx
 
 from backend.agent.classifier import AdaptedClassifier, Classifier, get_classifier
-from backend.agent.llm import GeminiLLM, MockLLM, get_llm
+from backend.agent.llm import FallbackLLM, FeatherlessLLM, GeminiLLM, LLMError, MockLLM, get_llm
 from backend.config import get_settings
 
 TODAY = date(2026, 12, 14)
@@ -81,3 +81,79 @@ async def test_classifier_switch_and_adapted_override(monkeypatch):
     assert u.slots["service"] == "Check-up"  # slots still come from the generic path
     mid_flow = await adapted.classify("tomorrow", today=TODAY, awaiting="date", language="en")
     assert mid_flow.intent == "other"  # small model is not used for mid-flow answers
+
+
+def feather(handler, strict=True) -> FeatherlessLLM:
+    return FeatherlessLLM("fk-test", "zai-org/GLM-5.2", client=httpx.AsyncClient(transport=httpx.MockTransport(handler)), strict=strict)
+
+
+def chat_reply(payload) -> httpx.Response:
+    return httpx.Response(200, json={"choices": [{"message": {"content": "```json\n" + json.dumps(payload) + "\n```"}}],
+                                     "usage": {"prompt_tokens": 7, "completion_tokens": 3}})
+
+
+async def test_featherless_request_shape_and_merge():
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["url"], seen["auth"], seen["body"] = str(request.url), request.headers["authorization"], json.loads(request.content)
+        return chat_reply({"intent": "book", "confidence": 0.9, "slots": {"service": "Cleaning", "time": "11:00"}})
+
+    llm = feather(handler)
+    u = await llm.understand("kal 11 baje cleaning", today=TODAY, awaiting=None, language="hi")
+    assert seen["url"] == "https://api.featherless.ai/v1/chat/completions" and seen["auth"] == "Bearer fk-test"
+    assert seen["body"]["model"] == "zai-org/GLM-5.2" and seen["body"]["response_format"] == {"type": "json_object"}
+    assert (u.intent, u.slots["service"], u.slots["time"]) == ("book", "Cleaning", "11:00")  # code fence stripped
+    assert (llm.tokens_in, llm.tokens_out) == (7, 3)
+
+
+async def test_featherless_failure_raises_when_strict():
+    for handler in (lambda r: httpx.Response(503, text="cold model"), lambda r: httpx.Response(200, json={"choices": [{"message": {"content": ""}}]})):
+        try:
+            await feather(handler).understand("hi", today=TODAY, awaiting=None, language="en")
+            raise AssertionError("expected LLMError")
+        except LLMError:
+            pass
+
+
+async def test_fallback_uses_gemini_when_featherless_fails():
+    calls = []
+
+    def gemini_handler(request):
+        calls.append("gemini")
+        return reply({"intent": "cancel", "confidence": 0.9, "slots": {}})
+
+    llm = FallbackLLM(feather(lambda r: httpx.Response(401, text="bad key")), gemini(gemini_handler))
+    u = await llm.understand("cancel my appointment", today=TODAY, awaiting=None, language="en")
+    assert u.intent == "cancel" and calls == ["gemini"] and llm.name == "featherless"
+    ok = FallbackLLM(feather(lambda r: chat_reply({"answerable": True, "answer": "We open at ten."})), gemini(gemini_handler))
+    assert await ok.answer_faq("hours?", ["Open 10-6"], "en", "fb") == "We open at ten."
+    assert calls == ["gemini"]  # primary succeeded: backup not called again
+    down = FallbackLLM(feather(lambda r: httpx.Response(500)), gemini(lambda r: reply({"answer": "Backup answer here."})))
+    assert await down.answer_faq("hours?", ["Open 10-6"], "en", "fb") == "Backup answer here."
+
+
+async def test_fallback_ends_in_rules_when_both_fail():
+    llm = FallbackLLM(feather(lambda r: httpx.Response(500)), gemini(lambda r: httpx.Response(500)))
+    u = await llm.understand("cancel my appointment", today=TODAY, awaiting=None, language="en")
+    assert u.intent == "cancel"  # rule-based
+
+
+def test_get_llm_featherless_with_gemini_backup(monkeypatch):
+    monkeypatch.setenv("MOCK_LLM", "0")
+    monkeypatch.setenv("LLM_PROVIDER", "featherless")
+    monkeypatch.setenv("FEATHERLESS_API_KEY", "fk")
+    monkeypatch.setenv("LLM_API_KEY", "g")
+    monkeypatch.setenv("LLM_MODEL", "m")
+    get_settings.cache_clear()
+    llm = get_llm()
+    assert isinstance(llm, FallbackLLM) and isinstance(llm.primary, FeatherlessLLM) and isinstance(llm.backup, GeminiLLM)
+    monkeypatch.setenv("LLM_API_KEY", "")
+    get_settings.cache_clear()
+    assert isinstance(get_llm().backup, MockLLM)  # no Gemini configured: rules are the backup
+    monkeypatch.setenv("FEATHERLESS_API_KEY", "")
+    get_settings.cache_clear()
+    assert isinstance(get_llm(), MockLLM)
+    monkeypatch.setenv("LLM_API_KEY", "g")  # provider=featherless but its key is not set yet: Gemini alone
+    get_settings.cache_clear()
+    assert isinstance(get_llm(), GeminiLLM)

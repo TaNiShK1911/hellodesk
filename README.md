@@ -61,14 +61,15 @@ and microphone audio cannot be transcribed (the panel says so). `python scripts/
 
 ### Real mode
 
-Set `MOCK_VOICE=0` + `GNANI_API_KEY`, `MOCK_LLM=0` + `LLM_PROVIDER=gemini` `LLM_API_KEY` `LLM_MODEL`, `MOCK_NOTIFY=0` + Telegram or Twilio variables.
+Set `MOCK_VOICE=0` + `GNANI_API_KEY`, `MOCK_LLM=0` + `LLM_PROVIDER=featherless` `FEATHERLESS_API_KEY` (Gemini `LLM_API_KEY` + `LLM_MODEL` stay configured as the automatic backup), `MOCK_NOTIFY=0` + Telegram or Twilio variables.
 Postgres: `DATABASE_URL=postgresql+psycopg://...` (tables are created on start).
 
 | Variable | Purpose |
 |---|---|
 | `MOCK_VOICE`, `MOCK_LLM`, `MOCK_NOTIFY` | 1 = mock (default), 0 = real provider |
 | `GNANI_API_KEY` (+ `GNANI_BASE_URL`, `GNANI_STT_MODEL`, `GNANI_TTS_MODEL`, `GNANI_VOICE`) | Gnani speech-to-text and text-to-speech |
-| `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL` | Language model (`gemini`) |
+| `LLM_PROVIDER`, `FEATHERLESS_API_KEY`, `FEATHERLESS_MODEL` | Language model. `featherless` (default model `zai-org/GLM-5.2`) is primary |
+| `LLM_API_KEY`, `LLM_MODEL` | Gemini: backup when Featherless fails (or the only LLM if `LLM_PROVIDER=gemini`). If both fail, the agent falls back to rules |
 | `DATABASE_URL` | Empty = local SQLite. Supabase: use the session-pooler string |
 | `CLASSIFIER` | `generic` (LLM) or `adapted` (trained model, needs `torch`/`peft`) |
 | `HANDOFF_THRESHOLD` | Hand off below this classifier confidence (default 0.6) |

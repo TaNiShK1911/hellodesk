@@ -371,7 +371,7 @@ def _settings_payload(s: Session) -> dict:
             {"key": "voice", "label": "Voice (speech to text and back)", "mode": voice_mode(),
              "detail": "Gnani Prisma + Timbre" if voice_mode() == "gnani" else "Mock: typed conversations only. Set MOCK_VOICE=0 and GNANI_API_KEY"},
             {"key": "llm", "label": "Language model", "mode": "live" if llm_mode() != "mock-llm" else "mock",
-             "detail": f"{st.llm_provider} / {st.llm_model}" if llm_mode() != "mock-llm" else "Mock: rule-based understanding. Set MOCK_LLM=0 and the LLM_* keys"},
+             "detail": (f"Featherless / {st.featherless_model}" + (f", backup Gemini / {st.llm_model}" if st.llm_api_key and st.llm_model else "") if llm_mode() == "featherless" else f"{st.llm_provider} / {st.llm_model}") if llm_mode() != "mock-llm" else "Mock: rule-based understanding. Set MOCK_LLM=0 and the LLM_* keys"},
             {"key": "notify", "label": "Owner alerts", "mode": "live" if not st.mock_notify and (channels["twilio"] or channels["telegram"]) else "mock",
              "detail": ", ".join(k for k, v in channels.items() if v and k != "log") or "Log only" if not st.mock_notify else "Mock: log only. Set MOCK_NOTIFY=0"},
             {"key": "database", "label": "Database", "mode": "live",

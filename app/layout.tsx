@@ -8,9 +8,24 @@ import { ThemeProvider } from "@/components/theme-provider"
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-geist" })
 
+const SITE_URL = "https://hellodesk-henna.vercel.app"
+const TITLE = "Hellodesk | Your AI front desk"
+const DESCRIPTION = "A thoughtful front desk companion for your clinic."
+
 export const metadata: Metadata = {
-  title: "Hellodesk | Your AI front desk",
-  description: "A thoughtful front desk companion for your clinic.",
+  metadataBase: new URL(SITE_URL),
+  title: TITLE,
+  description: DESCRIPTION,
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    url: "/",
+    siteName: "Hellodesk",
+    title: TITLE,
+    description: DESCRIPTION,
+    images: [{ url: "/clinic-welcome.png", width: 1344, height: 756, alt: "Hellodesk AI front desk for clinics" }],
+  },
+  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION, images: ["/clinic-welcome.png"] },
   icons: {
     icon: [
       { url: "/icon-light-32x32.png", media: "(prefers-color-scheme: light)" },
